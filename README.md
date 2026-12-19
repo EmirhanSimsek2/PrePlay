@@ -1,4 +1,4 @@
-[![PrePlay CI](https://github.com/EmirhanSimsek2/PrePlay/actions/workflows/ci.yml/badge.svg?branch=emirhansimsek2-publishing-preplay)](https://github.com/EmirhanSimsek2/PrePlay/actions/workflows/ci.yml)
+[![PrePlay CI](https://github.com/EmirhanSimsek2/PrePlay/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/EmirhanSimsek2/PrePlay/actions/workflows/ci.yml)
 
 # PrePlay
 
