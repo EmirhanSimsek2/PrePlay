@@ -339,8 +339,11 @@ class Verifier
                 ExecutablePath = pathExeA,
                 DisplayName = "PathTestA"
             };
-            GameModeSession pathSession = pm.ActivateGameMode(new[] { ruleOnlyA }, true, true);
+            int progressSaves = 0;
+            GameModeSession pathSession = pm.ActivateGameMode(new[] { ruleOnlyA }, null, true, true, false,
+                delegate(GameModeSession progressSession) { progressSaves++; });
             Assert(pathSession.TotalProcessesClosed == 1 && pA.HasExited && !pB.HasExited, "LIVE K2: Only DirA closed; DirB same-name process untouched");
+            Assert(progressSaves >= 2, "P2-2: Activation persisted an initial plan and final process progress");
             pB.Kill(); pB.WaitForExit(1000);
 
             // 5. LIVE: Post-window graceful flush wait (Chrome/Firefox/Outlook disk write protection)

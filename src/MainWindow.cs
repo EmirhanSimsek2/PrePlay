@@ -199,7 +199,7 @@ namespace PrePlay
                 long currentBoot = NativeMethods.GetSystemBootTimeUtcTicks();
                 if (currentBoot > 0 && Math.Abs(currentBoot - _session.BootTimeUtcTicks) > TimeSpan.FromMinutes(2).Ticks)
                 {
-                    _session = new GameModeSession { IsActive = false };
+                    _session.IsActive = false;
                     _configManager.SaveSession(_session);
                     _clearedStaleBootSession = true;
                 }
@@ -285,7 +285,7 @@ namespace PrePlay
 
             ApplyLanguage(false);
             if (_clearedStaleBootSession)
-                SetFooterStatus(Strings.Get("StatusStaleSessionCleared"));
+                SetFooterStatus(Strings.Get("StatusStaleSessionRetained"));
             RefreshDataAsync();
             SyncRefreshTimerState();
         }
@@ -3062,7 +3062,11 @@ namespace PrePlay
 
                 Task.Run(delegate
                 {
-                    return _processManager.ActivateGameMode(targets, ignoredSnapshot, graceful, protectUnsaved);
+                    return _processManager.ActivateGameMode(targets, ignoredSnapshot, graceful, protectUnsaved, false,
+                        delegate(GameModeSession sessionInProgress)
+                        {
+                            _configManager.SaveSession(sessionInProgress);
+                        });
                 }).ContinueWith(delegate(Task<GameModeSession> t)
                 {
                     Dispatcher.BeginInvoke(new Action(delegate
@@ -3289,7 +3293,11 @@ namespace PrePlay
 
             Task.Run(delegate
             {
-                return _processManager.ActivateGameMode(targets, ignoredSnapshot, graceful, protectUnsaved, true);
+                return _processManager.ActivateGameMode(targets, ignoredSnapshot, graceful, protectUnsaved, true,
+                    delegate(GameModeSession sessionInProgress)
+                    {
+                        _configManager.SaveSession(sessionInProgress);
+                    });
             }).ContinueWith(delegate(Task<GameModeSession> t)
             {
                 Dispatcher.BeginInvoke(new Action(delegate

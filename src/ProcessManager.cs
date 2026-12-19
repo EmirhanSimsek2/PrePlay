@@ -653,12 +653,19 @@ namespace PrePlay
 
         public GameModeSession ActivateGameMode(IList<SavedAppRule> targetRules, IList<SavedAppRule> ignoredRules, bool gracefulCloseFirst, bool protectUnsavedWindows, bool skipDocumentEditorsForSteam)
         {
+            return ActivateGameMode(targetRules, ignoredRules, gracefulCloseFirst, protectUnsavedWindows, skipDocumentEditorsForSteam, null);
+        }
+
+        public GameModeSession ActivateGameMode(IList<SavedAppRule> targetRules, IList<SavedAppRule> ignoredRules, bool gracefulCloseFirst, bool protectUnsavedWindows, bool skipDocumentEditorsForSteam, Action<GameModeSession> sessionProgressCallback)
+        {
             GameModeSession session = new GameModeSession
             {
                 IsActive = true,
                 BootTimeUtcTicks = NativeMethods.GetSystemBootTimeUtcTicks(),
                 StartedAtIso = DateTime.Now.ToString("o")
             };
+            if (sessionProgressCallback != null)
+                sessionProgressCallback(session);
 
             if (targetRules == null || targetRules.Count == 0)
                 return session;
@@ -1016,6 +1023,8 @@ namespace PrePlay
                             : Strings.Get("ErrWindowStillOpen");
                         session.Warnings.Add(pg.DisplayName + ": " + record.ErrorMessage);
                         session.ClosedApps.Add(record);
+                        if (sessionProgressCallback != null)
+                            sessionProgressCallback(session);
                         continue;
                     }
 
@@ -1071,6 +1080,8 @@ namespace PrePlay
                         session.TotalFreedCpuPercent += record.FreedCpuPercent;
                         session.TotalProcessesClosed += closedCount;
                     }
+                    if (sessionProgressCallback != null)
+                        sessionProgressCallback(session);
                 }
             }
             finally
