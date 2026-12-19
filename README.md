@@ -1,6 +1,6 @@
 # PrePlay
 
-An ultra-lightweight (~167 KB), zero-bloat, portable Windows desktop utility that safely clears background apps before you start gaming — and restores them when you're done.
+An ultra-lightweight (~216 KB), zero-bloat, portable Windows desktop utility that safely clears background apps before you start gaming — and restores them when you're done.
 
 No account required, no background telemetry, no installer, and **0% CPU** usage while minimized to the system tray.
 
@@ -11,6 +11,8 @@ No account required, no background telemetry, no installer, and **0% CPU** usage
 - **Optional Auto-Restore on Exit:** Toggle **"Automatically restore closed apps when exiting Game Mode"** right inside the app or from the tray menu.
   - Supports standard **Win32** apps, **Microsoft Store / MSIX** apps (via `AppUserModelId`), and **Squirrel/Electron** apps (such as Discord via `Update.exe --processStart`).
   - Any app that fails to relaunch appears in a dedicated retry banner with per-app **Retry** buttons instead of failing silently.
+- **Steam and Startup Automation:** Automatically enter Game Mode for detected Steam sessions, and optionally start PrePlay with Windows in minimized tray mode.
+- **Session Recovery:** Active close sessions are saved progressively, so a crash or restart does not silently discard the restore list.
 - **Unsaved Data Protection (On by Default):**
   - Sends `WM_CLOSE` in parallel to windowed apps and waits for windows to close **plus** an additional post-window flush period (up to 3.5s) so browsers (Chrome, Edge, Firefox) and Office/Outlook finish writing profiles and data cleanly to disk.
   - If an app refuses to close and keeps a visible window open (e.g., a *"Save changes?"* prompt in Word or Paint), it is **never force-killed** — it is safely skipped and marked as **Protected** (with an optional confirmed **Force Close** button if an app is frozen).
@@ -41,6 +43,12 @@ No account required, no background telemetry, no installer, and **0% CPU** usage
 3. Toggle **Auto-restore on exit** and **Data protection** as you prefer (or switch language via **EN | TR** in the top-right corner).
 4. Click **Start Game Mode** — or use **Create Desktop Shortcuts** in the footer for a one-click desktop toggle.
 
+### Advanced Settings
+
+- **Start with Windows (minimized)** registers PrePlay under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` with `--minimized`.
+- **Graceful close first** and **Data protection** control when WM_CLOSE is attempted and when process termination is blocked.
+- Runtime errors are limited to 1 MB and rotated to `error.log.1` at `%LocalAppData%\PrePlay\error.log`.
+
 ### Command-Line Arguments
 - `PrePlay.exe` — Opens the UI (or brings the running tray instance to the foreground).
 - `PrePlay.exe --toggle` — Toggles Game Mode immediately without opening the window and shows a tray notification.
@@ -57,3 +65,9 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 # Run the automated security & functional test suite
 powershell -ExecutionPolicy Bypass -File .\tests\run_tests.ps1
 ```
+
+## Known Limitations
+
+- Steam is the only integrated automatic game-launch detector.
+- A small number of apps that hide themselves to the tray may require a force-close confirmation.
+- Original process arguments are preserved for standard-user relaunches, but elevated relaunches do not accept restored arguments.
