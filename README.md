@@ -43,6 +43,10 @@ No account required, no background telemetry, no installer, and **0% CPU** usage
 3. Toggle **Auto-restore on exit** and **Data protection** as you prefer (or switch language via **EN | TR** in the top-right corner).
 4. Click **Start Game Mode** — or use **Create Desktop Shortcuts** in the footer for a one-click desktop toggle.
 
+## Installation
+
+Run `powershell -ExecutionPolicy Bypass -File .\install.ps1` to build if needed and install PrePlay for the current user. To update an existing installation, run the same command again.
+
 ### Advanced Settings
 
 - **Start with Windows (minimized)** registers PrePlay under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` with `--minimized`.
