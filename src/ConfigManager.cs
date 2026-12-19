@@ -107,6 +107,17 @@ namespace PrePlay
                 try
                 {
                     Directory.CreateDirectory(_dataDir);
+                    if (File.Exists(_logPath))
+                    {
+                        FileInfo logInfo = new FileInfo(_logPath);
+                        if (logInfo.Length >= 1024 * 1024)
+                        {
+                            string rotated = _logPath + ".1";
+                            if (File.Exists(rotated))
+                                File.Delete(rotated);
+                            File.Move(_logPath, rotated);
+                        }
+                    }
                     string line = string.Format("[{0:yyyy-MM-dd HH:mm:ss}] {1}{2}", DateTime.Now, message, Environment.NewLine);
                     File.AppendAllText(_logPath, line, Encoding.UTF8);
                 }

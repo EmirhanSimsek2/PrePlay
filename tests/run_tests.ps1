@@ -230,6 +230,10 @@ class Verifier
             Assert(cfgMgr.SaveConfig(cfg), "Atomic SaveConfig #2 created .bak");
 
             string cfgPath = Path.Combine(tempData, "config.json");
+            string logPath = cfgMgr.LogFilePath;
+            File.WriteAllText(logPath, new string('X', 1024 * 1024));
+            cfgMgr.LogMessage("P2-4 rotation test");
+            Assert(File.Exists(logPath + ".1"), "P2-4: Error log rotates when it reaches 1 MB");
             Assert(File.Exists(cfgPath + ".bak"), "Backup file config.json.bak exists");
             File.WriteAllText(cfgPath, "{ CORRUPTED JSON !!!");
             AppConfig recovered = cfgMgr.LoadConfig();
@@ -267,6 +271,9 @@ class Verifier
             Assert(ProcessManager.IsLaunchCritical("steam", @"C:\Program Files (x86)\Steam\steam.exe"), "K4: Steam marked launch-critical");
             Assert(ProcessManager.IsLaunchCritical("EADesktop", @"C:\Program Files\Electronic Arts\EA Desktop\EADesktop.exe"), "K4: EADesktop marked launch-critical");
             Assert(ProcessManager.IsLaunchCritical("eldenring", @"D:\SteamLibrary\steamapps\common\ELDEN RING\Game\eldenring.exe"), "K4: steamapps game marked launch-critical");
+            Assert(ProcessManager.IsLaunchCritical("epiclauncher", @"C:\Epic Games\Fortnite\Fortnite.exe"), "P2-6: Epic Games library marked launch-critical");
+            Assert(ProcessManager.IsLaunchCritical("riotgame", @"D:\Riot Games\League of Legends\League.exe"), "P2-6: Riot Games library marked launch-critical");
+            Assert(pm.IsProtected("EAAntiCheat.GameServiceLauncher", @"C:\Program Files\EA\EA AntiCheat\EAAntiCheat.GameServiceLauncher.exe"), "P2-6: EA AntiCheat protected");
             Assert(!pm.IsProtected("Notepad", @"C:\Program Files\WindowsApps\Microsoft.WindowsNotepad_11.2405.13.0_x64__8wekyb3d8bbwe\Notepad\Notepad.exe"), "Store Notepad allowed as user app");
             Assert(!pm.IsProtected("CalculatorApp", @"C:\Program Files\WindowsApps\Microsoft.WindowsCalculator_11.2405.2.0_x64__8wekyb3d8bbwe\CalculatorApp.exe"), "Store Calculator allowed as user app");
 

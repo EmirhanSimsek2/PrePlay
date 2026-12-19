@@ -58,6 +58,8 @@ namespace PrePlay
             "vgtray", "vgc", "faceitclient", "faceitservice", "faceit",
             "riotclientservices", "riotclientux", "riotclientuxrender", "riotclientcrashhandler",
             "easyanticheat", "easyanticheat_eos", "beservice", "bedaisy", "pba", "pnkbstra", "pnkbstrb",
+            "eaanticheatgamelauncher", "eaanticheat.gameservice",
+            "gamemon", "gamemon64", "xcoronahost", "sguard64", "sguard", "ace-tray",
 
             // GPU Drivers & Overlays (K3)
             "nvdisplay.container", "nvcontainer", "nvtelemetrycontainer", "nvwebhelper",
@@ -93,6 +95,9 @@ namespace PrePlay
             "\\easyanticheat",
             "\\battleye\\",
             "\\faceit ac\\",
+            "\\ea anticheat\\",
+            "\\nprotect\\",
+            "\\xigncode\\",
             "\\microsoft gameinput\\",
             "\\xboxservice\\",
             "\\nvidia corporation\\",
@@ -348,6 +353,17 @@ namespace PrePlay
             if (!string.IsNullOrEmpty(exePath) &&
                 exePath.IndexOf("\\steamapps\\", StringComparison.OrdinalIgnoreCase) >= 0)
                 return true;
+            if (!string.IsNullOrEmpty(exePath))
+            {
+                string lower = exePath.ToLowerInvariant();
+                if (lower.IndexOf("\\epic games\\", StringComparison.Ordinal) >= 0 ||
+                    lower.IndexOf("\\xboxgames\\", StringComparison.Ordinal) >= 0 ||
+                    lower.IndexOf("\\gog galaxy\\games\\", StringComparison.Ordinal) >= 0 ||
+                    lower.IndexOf("\\riot games\\", StringComparison.Ordinal) >= 0 ||
+                    lower.IndexOf("\\ubisoft game launcher\\games\\", StringComparison.Ordinal) >= 0 ||
+                    lower.IndexOf("\\ea games\\", StringComparison.Ordinal) >= 0)
+                    return true;
+            }
             return false;
         }
 

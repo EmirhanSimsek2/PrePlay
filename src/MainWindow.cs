@@ -2315,8 +2315,11 @@ namespace PrePlay
             bool sameOrder = !forceRebuild &&
                              newOrder.Count == _renderedRunningOrder.Count &&
                              !newOrder.Where((k, i) => !string.Equals(k, _renderedRunningOrder[i], StringComparison.OrdinalIgnoreCase)).Any();
+            bool sameKeySet = !forceRebuild &&
+                              newOrder.Count == _renderedRunningOrder.Count &&
+                              newOrder.All(k => _runningRowVisuals.ContainsKey(k));
 
-            if (sameOrder)
+            if (sameOrder || sameKeySet)
             {
                 foreach (RunningAppGroup app in filtered)
                 {

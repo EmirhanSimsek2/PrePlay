@@ -139,6 +139,30 @@ namespace PrePlay
         [DllImport("user32.dll")]
         public static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
 
+        [DllImport("user32.dll", CharSet = CharSet.Auto)]
+        public static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+
+        public static bool IsProtectedSystemWindowClass(IntPtr hWnd)
+        {
+            try
+            {
+                StringBuilder className = new StringBuilder(256);
+                if (GetClassName(hWnd, className, className.Capacity) == 0)
+                    return false;
+
+                string name = className.ToString();
+                return name.Equals("IME", StringComparison.OrdinalIgnoreCase)
+                    || name.Equals("MSCTFIME UI", StringComparison.OrdinalIgnoreCase)
+                    || name.Equals("GDI+ Window", StringComparison.OrdinalIgnoreCase)
+                    || name.StartsWith(".NET-BroadcastEventWindow", StringComparison.OrdinalIgnoreCase)
+                    || name.Equals("OleMainThreadWndClass", StringComparison.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         [DllImport("user32.dll", EntryPoint = "GetWindowLong")]
         private static extern int GetWindowLong32(IntPtr hWnd, int nIndex);
 
@@ -228,6 +252,8 @@ namespace PrePlay
                 {
                     if (IsWindowVisible(hWnd))
                         return true;
+                    if (IsProtectedSystemWindowClass(hWnd))
+                        return true;
 
                     // Include windows owned by hidden framework parking windows (WinForms/Qt tray apps with ShowInTaskbar=false)
                     IntPtr owner = GetWindow(hWnd, 4 /* GW_OWNER */);
@@ -269,6 +295,8 @@ namespace PrePlay
                 EnumWindows(delegate(IntPtr hWnd, IntPtr lParam)
                 {
                     if (!IsWindowVisible(hWnd))
+                        return true;
+                    if (IsProtectedSystemWindowClass(hWnd))
                         return true;
 
                     // If owned by ANOTHER visible window (e.g. a sub-dialog), skip sending duplicate WM_CLOSE;
