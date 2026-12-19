@@ -506,6 +506,12 @@ class Verifier
             retainedSession.ClosedApps.Add(new ClosedAppRecord { ProcessName = "protected", ProcessCount = 0, SkippedForSafety = true });
             Assert(MainWindow.GetRetainedRestoreCandidates(retainedSession).Count == 1,
                 "B-4: Retained stale session exposes restorable closed apps, excluding protected records");
+            Assert(ProcessManager.ShouldPostHiddenRetry(false, false), "B-6: Hidden retry is sent for a closed, non-protected group");
+            Assert(!ProcessManager.ShouldPostHiddenRetry(false, true), "B-6: Hidden retry is skipped when a save-visible window remains");
+            Assert(!ProcessManager.ShouldPostHiddenRetry(true, false), "B-6: Hidden retry is not duplicated for the same group");
+            int[] shiftRange = MainWindow.GetShiftRangeIndices(new string[] { "a", "b", "c" }, "a", "c");
+            Assert(shiftRange[0] == 0 && shiftRange[1] == 2,
+                "B-7: Shift selection range uses displayed row order");
 
             // 8f. EN/TR Strings dictionary key & placeholder parity via Reflection
             {

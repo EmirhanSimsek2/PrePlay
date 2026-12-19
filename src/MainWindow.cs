@@ -108,6 +108,25 @@ namespace PrePlay
                 .ToList();
         }
 
+        public static int[] GetShiftRangeIndices(IList<string> displayedOrder, string anchorKey, string targetKey)
+        {
+            if (displayedOrder == null)
+                return new int[] { -1, -1 };
+
+            int anchor = -1;
+            int target = -1;
+            for (int i = 0; i < displayedOrder.Count; i++)
+            {
+                if (string.Equals(displayedOrder[i], anchorKey, StringComparison.OrdinalIgnoreCase))
+                    anchor = i;
+                if (string.Equals(displayedOrder[i], targetKey, StringComparison.OrdinalIgnoreCase))
+                    target = i;
+            }
+            if (anchor < 0 || target < 0)
+                return new int[] { -1, -1 };
+            return new int[] { Math.Min(anchor, target), Math.Max(anchor, target) };
+        }
+
         private class RunningRowVisual
         {
             public string GroupKey;
@@ -2347,6 +2366,30 @@ namespace PrePlay
             ).ToList();
         }
 
+        private List<RunningAppGroup> GetDisplayedRunningApps(List<RunningAppGroup> filtered)
+        {
+            if (_renderedRunningOrder == null || _renderedRunningOrder.Count == 0)
+                return filtered;
+
+            Dictionary<string, RunningAppGroup> byKey = new Dictionary<string, RunningAppGroup>(StringComparer.OrdinalIgnoreCase);
+            foreach (RunningAppGroup app in filtered)
+                byKey[app.GroupKey] = app;
+
+            List<RunningAppGroup> displayed = new List<RunningAppGroup>();
+            foreach (string key in _renderedRunningOrder)
+            {
+                RunningAppGroup app;
+                if (byKey.TryGetValue(key, out app))
+                    displayed.Add(app);
+            }
+            foreach (RunningAppGroup app in filtered)
+            {
+                if (!displayed.Contains(app))
+                    displayed.Add(app);
+            }
+            return displayed;
+        }
+
         private void RenderRunningAppsList(bool forceRebuild)
         {
             string query = (_searchBox.Text ?? "").Trim();
@@ -2396,6 +2439,23 @@ namespace PrePlay
                         vis.CpuText.Foreground = app.CpuPercent >= 5.0 ? AccentAmber : TextSecondary;
                         vis.RamText.Text = ConfigManager.FormatBytes(app.MemoryBytes);
                         vis.RamText.Foreground = app.MemoryBytes >= 300L * 1024 * 1024 ? AccentAmber : TextPrimary;
+                    }
+                }
+                if (sameKeySet && !sameOrder)
+                {
+                    _renderedRunningOrder = newOrder;
+                    for (int i = 0; i < newOrder.Count; i++)
+                    {
+                        RunningRowVisual vis;
+                        if (_runningRowVisuals.TryGetValue(newOrder[i], out vis))
+                        {
+                            int currentIndex = _listPanel.Children.IndexOf(vis.RowBorder);
+                            if (currentIndex >= 0 && currentIndex != i)
+                            {
+                                _listPanel.Children.RemoveAt(currentIndex);
+                                _listPanel.Children.Insert(i, vis.RowBorder);
+                            }
+                        }
                     }
                 }
                 return;
@@ -2472,12 +2532,15 @@ namespace PrePlay
                 if (isShift && !string.IsNullOrEmpty(_lastClickedRowKey))
                 {
                     List<RunningAppGroup> filtered = GetFilteredRunningApps();
-                    int anchorIdx = filtered.FindIndex(a => string.Equals(a.GroupKey, _lastClickedRowKey, StringComparison.OrdinalIgnoreCase));
-                    int targetIdx = filtered.FindIndex(a => string.Equals(a.GroupKey, current.GroupKey, StringComparison.OrdinalIgnoreCase));
-                    if (anchorIdx >= 0 && targetIdx >= 0)
+                    filtered = GetDisplayedRunningApps(filtered);
+                    int[] range = GetShiftRangeIndices(
+                        filtered.Select(a => a.GroupKey).ToList(),
+                        _lastClickedRowKey,
+                        current.GroupKey);
+                    if (range[0] >= 0)
                     {
-                        int from = Math.Min(anchorIdx, targetIdx);
-                        int to = Math.Max(anchorIdx, targetIdx);
+                        int from = range[0];
+                        int to = range[1];
                         for (int i = from; i <= to; i++)
                         {
                             // L9 & K4: Keep Shift+Click consistent with Select All by skipping Editor & Launch-Critical apps when bulk-selecting

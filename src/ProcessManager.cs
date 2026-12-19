@@ -218,6 +218,11 @@ namespace PrePlay
             return steamAutoMode && isDocumentEditor;
         }
 
+        public static bool ShouldPostHiddenRetry(bool alreadySentHiddenClose, bool groupStillHasVisibleWindow)
+        {
+            return !alreadySentHiddenClose && !groupStillHasVisibleWindow;
+        }
+
         public static ClosedAppRecord CreateSteamSkippedEditorRecord(string processName, string exePath, string appUserModelId)
         {
             string displayName = processName;
@@ -1036,6 +1041,20 @@ namespace PrePlay
                     Dictionary<int, List<IntPtr>> hiddenAfterClose = NativeMethods.GetHiddenOwnerlessWindowsByPid();
                     foreach (PendingGroupClose pg in pendingGroups.Values)
                     {
+                        bool groupStillVisible = false;
+                        foreach (TrackedProcess tp in pg.Processes)
+                        {
+                            bool hung;
+                            if (NativeMethods.WaitForSingleObject(tp.Handle, 0) != NativeMethods.WAIT_OBJECT_0 &&
+                                NativeMethods.ProcessHasAnyVisibleWindow(tp.Pid, out hung))
+                            {
+                                groupStillVisible = true;
+                                break;
+                            }
+                        }
+                        if (!ShouldPostHiddenRetry(pg.SentHiddenClose, groupStillVisible))
+                            continue;
+
                         foreach (TrackedProcess tp in pg.Processes)
                         {
                             if (NativeMethods.WaitForSingleObject(tp.Handle, 0) == NativeMethods.WAIT_OBJECT_0)
