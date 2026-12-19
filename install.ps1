@@ -60,7 +60,13 @@ foreach ($file in $desktopShortcuts) {
         continue
     }
 
-    $target = [IO.Path]::GetFullPath($shortcut.TargetPath)
+    try {
+        $target = [IO.Path]::GetFullPath($shortcut.TargetPath)
+    }
+    catch {
+        Write-Warning ("Skipped shortcut with an invalid target: {0}" -f $file.FullName)
+        continue
+    }
     $isLegacyTarget = [string]::Equals($target, $legacyTarget, [StringComparison]::OrdinalIgnoreCase)
     $isBuildOutputTarget = $target.EndsWith($outputSuffix, [StringComparison]::OrdinalIgnoreCase)
     if ($isLegacyTarget -or $isBuildOutputTarget) {
