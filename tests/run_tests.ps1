@@ -276,6 +276,8 @@ class Verifier
             Assert(ConfigManager.SuggestedHeavyApps.Contains("chrome") && ConfigManager.SuggestedHeavyApps.Contains("spotify") &&
                    ConfigManager.SuggestedHeavyApps.Contains("spotifylauncher") && ConfigManager.SuggestedHeavyApps.Contains("ccxprocess"), "Expanded safe heavy apps kept in suggestions");
             Assert(ConfigManager.DocumentEditorApps.Contains("code") && ConfigManager.DocumentEditorApps.Contains("antigravity"), "Editor apps recognized for Select All safety");
+            Assert(ProcessManager.ShouldSkipDocumentEditor(true, true), "P1-1: Automatic Steam mode skips document editors");
+            Assert(!ProcessManager.ShouldSkipDocumentEditor(false, true), "P1-1: Manual Game Mode still allows document editor handling");
 
             // 3. Path-aware rules: Generic runtimes, Squirrel, Store WindowsApps & JetBrains version folders
             SavedAppRule genericNoPath = new SavedAppRule { ProcessName = "javaw", ExecutablePath = null };

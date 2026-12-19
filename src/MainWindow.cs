@@ -3252,7 +3252,7 @@ namespace PrePlay
 
             Task.Run(delegate
             {
-                return _processManager.ActivateGameMode(targets, ignoredSnapshot, graceful, protectUnsaved);
+                return _processManager.ActivateGameMode(targets, ignoredSnapshot, graceful, protectUnsaved, true);
             }).ContinueWith(delegate(Task<GameModeSession> t)
             {
                 Dispatcher.BeginInvoke(new Action(delegate

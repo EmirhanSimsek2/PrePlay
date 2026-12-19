@@ -63,6 +63,7 @@ namespace PrePlay
             { "HeroActiveSteamGeneric", "Game Mode Active (Steam)" },
             { "SteamAutoStartMsg", "Steam game detected{0} • {1}" },
             { "SteamAutoStopMsg", "Steam game exited • {0}" },
+            { "SteamSkippedEditor", "{0} was skipped during automatic Steam Game Mode to avoid interrupting document work." },
 
             // Failed Restore Panel
             { "FailedRestoreTitle", "Apps That Couldn't Be Restored — You Can Retry" },
@@ -254,6 +255,7 @@ namespace PrePlay
             { "HeroActiveSteamGeneric", "Oyun Modu Aktif (Steam)" },
             { "SteamAutoStartMsg", "Steam oyunu algılandı{0} • {1}" },
             { "SteamAutoStopMsg", "Steam oyunu kapandı • {0}" },
+            { "SteamSkippedEditor", "{0} otomatik Steam Oyun Modu sırasında belge çalışmalarına müdahale olmaması için atlandı." },
 
             // Failed Restore Panel
             { "FailedRestoreTitle", "Geri Açılamayan Uygulamalar — Tekrar Deneyebilirsin" },

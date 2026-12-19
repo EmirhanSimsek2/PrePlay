@@ -206,6 +206,11 @@ namespace PrePlay
             public List<TrackedProcess> Processes = new List<TrackedProcess>();
         }
 
+        public static bool ShouldSkipDocumentEditor(bool steamAutoMode, bool isDocumentEditor)
+        {
+            return steamAutoMode && isDocumentEditor;
+        }
+
         public ProcessManager()
         {
             using (Process me = Process.GetCurrentProcess())
@@ -602,6 +607,11 @@ namespace PrePlay
 
         public GameModeSession ActivateGameMode(IList<SavedAppRule> targetRules, IList<SavedAppRule> ignoredRules, bool gracefulCloseFirst, bool protectUnsavedWindows)
         {
+            return ActivateGameMode(targetRules, ignoredRules, gracefulCloseFirst, protectUnsavedWindows, false);
+        }
+
+        public GameModeSession ActivateGameMode(IList<SavedAppRule> targetRules, IList<SavedAppRule> ignoredRules, bool gracefulCloseFirst, bool protectUnsavedWindows, bool skipDocumentEditorsForSteam)
+        {
             GameModeSession session = new GameModeSession
             {
                 IsActive = true,
@@ -688,6 +698,15 @@ namespace PrePlay
                         isIgnored ||
                         !targetRules.Any(r => MatchesRule(r, effectiveName, exePath, aumid)))
                     {
+                        NativeMethods.CloseHandle(handle);
+                        continue;
+                    }
+
+                    if (ShouldSkipDocumentEditor(skipDocumentEditorsForSteam,
+                        ConfigManager.DocumentEditorApps.Contains(effectiveName)))
+                    {
+                        session.Warnings.Add(Strings.Format("SteamSkippedEditor",
+                            ResolveDisplayName(effectiveName, exePath)));
                         NativeMethods.CloseHandle(handle);
                         continue;
                     }
