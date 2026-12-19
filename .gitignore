@@ -1,0 +1,6 @@
+PrePlay.exe
+out/
+*.tmp
+*.bak
+*.corrupt-*
+
