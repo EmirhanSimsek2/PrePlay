@@ -27,6 +27,7 @@ namespace PrePlay
         private readonly ProcessManager _processManager;
         private readonly TrayManager _trayManager;
         private readonly SteamWatcher _steamWatcher;
+        private readonly GameModeController _gameModeController;
 
         private AppConfig _config;
         private GameModeSession _session;
@@ -188,6 +189,7 @@ namespace PrePlay
             _configManager = configManager;
             _processManager = processManager;
             _trayManager = trayManager;
+            _gameModeController = new GameModeController();
 
             _config = _configManager.LoadConfig();
             Strings.CurrentLanguage = _config.Language;
@@ -3073,6 +3075,14 @@ namespace PrePlay
 
         private void ToggleGameModeAsync(bool fromTrayOrShortcut, bool fromSteamStop)
         {
+            GameModeTransition transition = _gameModeController.ResolveToggle(
+                _isBusy, _isReallyExiting, _session.IsActive, _savedRules.Count);
+            if (transition == GameModeTransition.None)
+            {
+                if (_isBusy && fromTrayOrShortcut && !fromSteamStop)
+                    _trayManager.ShowNotification(Strings.Get("AppTitle"), Strings.Get("TrayBusyBalloon"));
+                return;
+            }
             if (_isBusy)
             {
                 if (fromTrayOrShortcut && !fromSteamStop)

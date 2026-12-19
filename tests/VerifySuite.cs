@@ -488,6 +488,10 @@ class Verifier
             Assert(MainWindow.ComputeSteamReconcileAction(false, false, 1091500, 1091500) == SteamReconcileAction.StartGameMode, "K2 Reconcile: Inactive + pendingStart + running>0 -> StartGameMode");
             Assert(MainWindow.ComputeSteamReconcileAction(false, false, 0, 1091500) == SteamReconcileAction.None, "K2 Reconcile: Inactive + pendingStart but game already exited -> None");
 
+            GameModeController modeController = new GameModeController();
+            Assert(modeController.ResolveToggle(false, false, false, 1) == GameModeTransition.Start, "P3-1: Controller resolves inactive mode with saved rules to Start");
+            Assert(modeController.ResolveSteam(false, false, true, true, 0, 1) == GameModeTransition.Stop, "P3-1: Controller resolves Steam session exit to Stop");
+
             // 8f. EN/TR Strings dictionary key & placeholder parity via Reflection
             {
                 FieldInfo enField = typeof(Strings).GetField("En", BindingFlags.NonPublic | BindingFlags.Static);
