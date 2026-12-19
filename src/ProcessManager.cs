@@ -59,6 +59,7 @@ namespace PrePlay
             "riotclientservices", "riotclientux", "riotclientuxrender", "riotclientcrashhandler",
             "easyanticheat", "easyanticheat_eos", "beservice", "bedaisy", "pba", "pnkbstra", "pnkbstrb",
             "eaanticheatgamelauncher", "eaanticheat.gameservice",
+            "eaanticheat.gameservicelauncher",
             "gamemon", "gamemon64", "xcoronahost", "sguard64", "sguard", "ace-tray",
 
             // GPU Drivers & Overlays (K3)

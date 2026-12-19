@@ -122,6 +122,7 @@ class Verifier
             Assert(ProcessManager.IsLaunchCritical("epiclauncher", @"C:\Epic Games\Fortnite\Fortnite.exe"), "P2-6: Epic Games library marked launch-critical");
             Assert(ProcessManager.IsLaunchCritical("riotgame", @"D:\Riot Games\League of Legends\League.exe"), "P2-6: Riot Games library marked launch-critical");
             Assert(pm.IsProtected("EAAntiCheat.GameServiceLauncher", @"C:\Program Files\EA\EA AntiCheat\EAAntiCheat.GameServiceLauncher.exe"), "P2-6: EA AntiCheat protected");
+            Assert(pm.IsProtected("EAAntiCheat.GameServiceLauncher", @"C:\Program Files\EA\EA AntiCheat\EAAntiCheat.GameServiceLauncher.exe"), "B-8: EA AntiCheat real process name protected");
             Assert(!pm.IsProtected("Notepad", @"C:\Program Files\WindowsApps\Microsoft.WindowsNotepad_11.2405.13.0_x64__8wekyb3d8bbwe\Notepad\Notepad.exe"), "Store Notepad allowed as user app");
             Assert(!pm.IsProtected("CalculatorApp", @"C:\Program Files\WindowsApps\Microsoft.WindowsCalculator_11.2405.2.0_x64__8wekyb3d8bbwe\CalculatorApp.exe"), "Store Calculator allowed as user app");
 
