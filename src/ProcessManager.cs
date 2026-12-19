@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Management;
 using System.Text.RegularExpressions;
 using System.Threading;
 
@@ -180,6 +181,7 @@ namespace PrePlay
             public long MemoryBytes;
             public double CpuPercent;
             public bool HadVisibleWindow;
+            public string Arguments;
             public List<IntPtr> InitialWindows;
             public List<IntPtr> HiddenWindows;
 
@@ -209,6 +211,45 @@ namespace PrePlay
         public static bool ShouldSkipDocumentEditor(bool steamAutoMode, bool isDocumentEditor)
         {
             return steamAutoMode && isDocumentEditor;
+        }
+
+        public static string ExtractProcessArguments(string commandLine)
+        {
+            if (string.IsNullOrWhiteSpace(commandLine)) return null;
+
+            string trimmed = commandLine.TrimStart();
+            if (trimmed.StartsWith("\"", StringComparison.Ordinal))
+            {
+                int closingQuote = trimmed.IndexOf('"', 1);
+                if (closingQuote >= 0)
+                    return trimmed.Substring(closingQuote + 1).Trim();
+            }
+            else
+            {
+                int firstSpace = trimmed.IndexOf(' ');
+                if (firstSpace >= 0)
+                    return trimmed.Substring(firstSpace + 1).Trim();
+            }
+            return null;
+        }
+
+        public static string TryGetProcessArguments(int pid)
+        {
+            try
+            {
+                using (ManagementObjectSearcher searcher = new ManagementObjectSearcher(
+                    "SELECT CommandLine FROM Win32_Process WHERE ProcessId = " + pid.ToString()))
+                {
+                    foreach (ManagementBaseObject process in searcher.Get())
+                    {
+                        object commandLine = process["CommandLine"];
+                        if (commandLine != null)
+                            return ExtractProcessArguments(commandLine.ToString());
+                    }
+                }
+            }
+            catch { }
+            return null;
         }
 
         public ProcessManager()
@@ -745,6 +786,7 @@ namespace PrePlay
                         Handle = handle,
                         ProcessName = effectiveName,
                         ExecutablePath = exePath,
+                        Arguments = TryGetProcessArguments(pid),
                         MemoryBytes = procMem,
                         HadVisibleWindow = wins != null && wins.Count > 0,
                         InitialWindows = wins,
@@ -942,7 +984,10 @@ namespace PrePlay
                         DisplayName = pg.DisplayName,
                         ExecutablePath = pg.ExecutablePath,
                         AppUserModelId = pg.AppUserModelId,
-                        WorkingDirectory = !string.IsNullOrEmpty(pg.ExecutablePath) ? Path.GetDirectoryName(pg.ExecutablePath) : null
+                        WorkingDirectory = !string.IsNullOrEmpty(pg.ExecutablePath) ? Path.GetDirectoryName(pg.ExecutablePath) : null,
+                        Arguments = pg.Processes
+                            .Select(p => p.Arguments)
+                            .FirstOrDefault(a => !string.IsNullOrEmpty(a))
                     };
 
                     // Check if any process in this group STILL holds a visible window open after WM_CLOSE
@@ -1187,6 +1232,8 @@ namespace PrePlay
                 FileName = rec.ExecutablePath,
                 UseShellExecute = true
             };
+            if (!isElevated && !string.IsNullOrEmpty(rec.Arguments))
+                psi.Arguments = rec.Arguments;
             if (!string.IsNullOrEmpty(rec.WorkingDirectory) && Directory.Exists(rec.WorkingDirectory))
             {
                 psi.WorkingDirectory = rec.WorkingDirectory;

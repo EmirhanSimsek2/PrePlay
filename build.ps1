@@ -124,6 +124,7 @@ $argsList = @(
     "/r:$FwDir\System.Windows.Forms.dll",
     "/r:$FwDir\System.Drawing.dll",
     "/r:$FwDir\System.Web.Extensions.dll",
+    "/r:$FwDir\System.Management.dll",
     "/r:$FwDir\System.Core.dll"
 ) + $sources
 

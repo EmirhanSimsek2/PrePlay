@@ -282,6 +282,10 @@ class Verifier
             Assert(ConfigManager.DocumentEditorApps.Contains("code") && ConfigManager.DocumentEditorApps.Contains("antigravity"), "Editor apps recognized for Select All safety");
             Assert(ProcessManager.ShouldSkipDocumentEditor(true, true), "P1-1: Automatic Steam mode skips document editors");
             Assert(!ProcessManager.ShouldSkipDocumentEditor(false, true), "P1-1: Manual Game Mode still allows document editor handling");
+            Assert(ProcessManager.ExtractProcessArguments("\"C:\\Program Files\\App\\app.exe\" --minimized --profile test") == "--minimized --profile test",
+                "P1-4: Quoted executable command line extracts only original arguments");
+            Assert(ProcessManager.ExtractProcessArguments(@"C:\Apps\app.exe --hidden") == "--hidden",
+                "P1-4: Unquoted executable command line extracts only original arguments");
 
             // 3. Path-aware rules: Generic runtimes, Squirrel, Store WindowsApps & JetBrains version folders
             SavedAppRule genericNoPath = new SavedAppRule { ProcessName = "javaw", ExecutablePath = null };
@@ -704,6 +708,7 @@ class Verifier
         "/r:$FwDir\System.Xaml.dll" `
         "/r:$FwDir\System.Windows.Forms.dll" `
         "/r:$FwDir\System.Drawing.dll" `
+        "/r:$FwDir\System.Management.dll" `
         "/r:$FwDir\System.Core.dll" `
         $testCs
     if ($LASTEXITCODE -ne 0) { throw "Test harness build failed" }

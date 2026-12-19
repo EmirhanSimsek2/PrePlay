@@ -80,6 +80,7 @@ namespace PrePlay
         public bool Restored { get; set; }
         public bool SkippedForSafety { get; set; }
         public bool ForceTerminated { get; set; }
+        public string Arguments { get; set; }
         public string ErrorMessage { get; set; }
     }
 
