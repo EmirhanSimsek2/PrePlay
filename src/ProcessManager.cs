@@ -257,6 +257,69 @@ namespace PrePlay
             return null;
         }
 
+        public static Dictionary<int, string> TryGetProcessArgumentsMap()
+        {
+            Dictionary<int, string> result = new Dictionary<int, string>();
+            try
+            {
+                using (ManagementObjectSearcher searcher = new ManagementObjectSearcher(
+                    "SELECT ProcessId, CommandLine FROM Win32_Process"))
+                {
+                    foreach (ManagementBaseObject process in searcher.Get())
+                    {
+                        object pidValue = process["ProcessId"];
+                        object commandLineValue = process["CommandLine"];
+                        if (pidValue == null || commandLineValue == null)
+                            continue;
+
+                        int pid;
+                        if (!int.TryParse(pidValue.ToString(), out pid))
+                            continue;
+
+                        string arguments = ExtractProcessArguments(commandLineValue.ToString());
+                        if (!string.IsNullOrEmpty(arguments))
+                            result[pid] = arguments;
+                    }
+                }
+            }
+            catch { }
+            return result;
+        }
+
+        public static bool IsHelperProcessArguments(string arguments)
+        {
+            if (string.IsNullOrEmpty(arguments))
+                return false;
+
+            string lower = arguments.ToLowerInvariant();
+            return lower.Contains("--type=") ||
+                   lower.Contains("crashpad-handler") ||
+                   lower.Contains("renderer") ||
+                   lower.Contains("gpu-process");
+        }
+
+        public static string SelectPrimaryArguments(IList<string> arguments, IList<bool> visibleWindows)
+        {
+            if (arguments == null)
+                return null;
+
+            for (int i = 0; i < arguments.Count; i++)
+            {
+                if (visibleWindows != null && i < visibleWindows.Count && visibleWindows[i] &&
+                    !IsHelperProcessArguments(arguments[i]))
+                {
+                    return arguments[i];
+                }
+            }
+
+            for (int i = 0; i < arguments.Count; i++)
+            {
+                if (!IsHelperProcessArguments(arguments[i]))
+                    return arguments[i];
+            }
+            return null;
+        }
+
         public ProcessManager()
         {
             using (Process me = Process.GetCurrentProcess())
@@ -715,6 +778,7 @@ namespace PrePlay
 
             Dictionary<int, List<IntPtr>> visibleWindowsBefore = NativeMethods.GetVisibleWindowsByPid();
             Dictionary<int, List<IntPtr>> hiddenWindowsBefore = NativeMethods.GetHiddenOwnerlessWindowsByPid();
+            Dictionary<int, string> processArguments = TryGetProcessArgumentsMap();
             Dictionary<string, PendingGroupClose> pendingGroups = new Dictionary<string, PendingGroupClose>(StringComparer.OrdinalIgnoreCase);
 
             // Step 1: Open & HOLD Win32 handles for every verified target process (prevents PID reuse - O2 & K2)
@@ -809,7 +873,7 @@ namespace PrePlay
                         Handle = handle,
                         ProcessName = effectiveName,
                         ExecutablePath = exePath,
-                        Arguments = TryGetProcessArguments(pid),
+                        Arguments = processArguments.ContainsKey(pid) ? processArguments[pid] : null,
                         MemoryBytes = procMem,
                         HadVisibleWindow = wins != null && wins.Count > 0,
                         InitialWindows = wins,
@@ -1000,6 +1064,10 @@ namespace PrePlay
                 // Step 3: Evaluate each group — protect unsaved visible windows, terminate rest via held handles (K1, O1, O2)
                 foreach (PendingGroupClose pg in pendingGroups.Values)
                 {
+                    List<string> processArgumentList = pg.Processes.Select(p => p.Arguments).ToList();
+                    List<bool> visibleWindows = pg.Processes.Select(p => p.HadVisibleWindow).ToList();
+                    string primaryArguments = SelectPrimaryArguments(processArgumentList, visibleWindows);
+
                     ClosedAppRecord record = new ClosedAppRecord
                     {
                         GroupKey = pg.GroupKey,
@@ -1008,9 +1076,7 @@ namespace PrePlay
                         ExecutablePath = pg.ExecutablePath,
                         AppUserModelId = pg.AppUserModelId,
                         WorkingDirectory = !string.IsNullOrEmpty(pg.ExecutablePath) ? Path.GetDirectoryName(pg.ExecutablePath) : null,
-                        Arguments = pg.Processes
-                            .Select(p => p.Arguments)
-                            .FirstOrDefault(a => !string.IsNullOrEmpty(a))
+                        Arguments = primaryArguments
                     };
 
                     // Check if any process in this group STILL holds a visible window open after WM_CLOSE

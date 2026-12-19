@@ -145,6 +145,10 @@ class Verifier
                 "P1-4: Quoted executable command line extracts only original arguments");
             Assert(ProcessManager.ExtractProcessArguments(@"C:\Apps\app.exe --hidden") == "--hidden",
                 "P1-4: Unquoted executable command line extracts only original arguments");
+            string[] threeProcessArguments = new string[] { "--type=renderer --disable-gpu", "--profile Default", "--type=gpu-process" };
+            bool[] threeProcessVisible = new bool[] { false, true, false };
+            Assert(ProcessManager.SelectPrimaryArguments(threeProcessArguments, threeProcessVisible) == "--profile Default",
+                "P1-4: Main visible process argument wins over Chromium helper arguments");
 
             // 3. Path-aware rules: Generic runtimes, Squirrel, Store WindowsApps & JetBrains version folders
             SavedAppRule genericNoPath = new SavedAppRule { ProcessName = "javaw", ExecutablePath = null };
