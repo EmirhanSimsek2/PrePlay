@@ -494,6 +494,8 @@ class Verifier
 
             GameModeController modeController = new GameModeController();
             Assert(modeController.ResolveToggle(false, false, false, 1) == GameModeTransition.Start, "P3-1: Controller resolves inactive mode with saved rules to Start");
+            Assert(modeController.ResolveToggle(false, false, false, 0) == GameModeTransition.NoRules, "B-5: Controller resolves toggle with no saved rules to NoRules");
+            Assert(modeController.ResolveToggle(true, false, false, 1) == GameModeTransition.Busy, "B-5: Controller resolves busy toggle separately");
             Assert(modeController.ResolveSteam(false, false, true, true, 0, 1) == GameModeTransition.Stop, "P3-1: Controller resolves Steam session exit to Stop");
 
             // 8f. EN/TR Strings dictionary key & placeholder parity via Reflection

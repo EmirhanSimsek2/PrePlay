@@ -3077,32 +3077,27 @@ namespace PrePlay
         {
             GameModeTransition transition = _gameModeController.ResolveToggle(
                 _isBusy, _isReallyExiting, _session.IsActive, _savedRules.Count);
-            if (transition == GameModeTransition.None)
-            {
-                if (_isBusy && fromTrayOrShortcut && !fromSteamStop)
-                    _trayManager.ShowNotification(Strings.Get("AppTitle"), Strings.Get("TrayBusyBalloon"));
+            if (transition == GameModeTransition.Exiting)
                 return;
-            }
-            if (_isBusy)
+            if (transition == GameModeTransition.Busy)
             {
                 if (fromTrayOrShortcut && !fromSteamStop)
                     _trayManager.ShowNotification(Strings.Get("AppTitle"), Strings.Get("TrayBusyBalloon"));
                 return;
             }
+            if (transition == GameModeTransition.NoRules)
+            {
+                if (fromTrayOrShortcut && !fromSteamStop)
+                {
+                    ShowAndActivate();
+                    _trayManager.ShowNotification(Strings.Get("AppTitle"), Strings.Get("TraySelectFirstBalloon"));
+                }
+                SetFooterStatus(Strings.Get("StatusSelectOneFirst"));
+                return;
+            }
 
             if (!_session.IsActive)
             {
-                if (_savedRules.Count == 0)
-                {
-                    if (fromTrayOrShortcut)
-                    {
-                        ShowAndActivate();
-                        _trayManager.ShowNotification(Strings.Get("AppTitle"), Strings.Get("TraySelectFirstBalloon"));
-                    }
-                    SetFooterStatus(Strings.Get("StatusSelectOneFirst"));
-                    return;
-                }
-
                 _isBusy = true;
                 _failedRestoreApps.Clear();
                 RenderFailedRestorePanel();

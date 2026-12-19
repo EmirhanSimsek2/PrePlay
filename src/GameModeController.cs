@@ -6,20 +6,25 @@ namespace PrePlay
     {
         None,
         Start,
-        Stop
+        Stop,
+        Busy,
+        Exiting,
+        NoRules
     }
 
     public class GameModeController
     {
         public GameModeTransition ResolveToggle(bool isBusy, bool isExiting, bool isSessionActive, int savedRuleCount)
         {
-            if (isBusy || isExiting)
-                return GameModeTransition.None;
+            if (isExiting)
+                return GameModeTransition.Exiting;
+            if (isBusy)
+                return GameModeTransition.Busy;
             if (isSessionActive)
                 return GameModeTransition.Stop;
             return savedRuleCount > 0
                 ? GameModeTransition.Start
-                : GameModeTransition.None;
+                : GameModeTransition.NoRules;
         }
 
         public GameModeTransition ResolveSteam(bool isBusy, bool isExiting, bool isSessionActive,
