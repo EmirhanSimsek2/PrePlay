@@ -10,6 +10,7 @@ No account required, no background telemetry, no installer, and **0% CPU** usage
 - **Built-In English / Turkish UI (`EN | TR`):** Starts in English by default with a live one-click language switcher in the header that updates the entire window, notifications, and tray menu immediately.
 - **Optional Auto-Restore on Exit:** Toggle **"Automatically restore closed apps when exiting Game Mode"** right inside the app or from the tray menu.
   - Supports standard **Win32** apps, **Microsoft Store / MSIX** apps (via `AppUserModelId`), and **Squirrel/Electron** apps (such as Discord via `Update.exe --processStart`).
+  - Chromium-based browsers (Chrome, Edge, Brave, and Vivaldi) are launched with `--restore-last-session` to reopen their last session.
   - Any app that fails to relaunch appears in a dedicated retry banner with per-app **Retry** buttons instead of failing silently.
 - **Steam and Startup Automation:** Automatically enter Game Mode for detected Steam sessions, and optionally start PrePlay with Windows in minimized tray mode.
 - **Session Recovery:** Active close sessions are saved progressively during closing. A crash during the initial WM_CLOSE/flush phase may still leave only a partial or no restore record.
@@ -77,4 +78,4 @@ The build produces `out\PrePlay.exe`; test runs copy it into a temporary test di
 - Steam is the only integrated automatic game-launch detector.
 - Apps that hide themselves to the tray can be force-terminated after the configured graceful-close and flush waits; confirmed data-safety protection still prevents visible save dialogs from being force-killed.
 - Safe process arguments are preserved for standard-user relaunches; arguments containing token, password, secret, API key, or authorization values are removed. Elevated relaunches do not accept restored arguments.
-- Chromium/Electron applications with multiple browser windows should be tested after restore; this version does not verify or intentionally preserve a specific "continue where you left off" window session.
+- Firefox restores tabs only when **Open previous windows and tabs** is enabled in its startup settings. Electron apps are not given Chromium's session-restore flag.
