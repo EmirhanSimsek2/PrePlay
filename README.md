@@ -1,3 +1,5 @@
+[![PrePlay CI](https://github.com/EmirhanSimsek2/PrePlay/actions/workflows/ci.yml/badge.svg?branch=emirhansimsek2-publishing-preplay)](https://github.com/EmirhanSimsek2/PrePlay/actions/workflows/ci.yml)
+
 # PrePlay
 
 An ultra-lightweight (~216 KB), zero-bloat, portable Windows desktop utility that safely clears background apps before you start gaming — and restores them when you're done.
