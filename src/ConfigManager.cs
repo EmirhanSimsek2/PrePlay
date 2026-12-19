@@ -14,6 +14,7 @@ namespace PrePlay
         private readonly string _logPath;
         private readonly JavaScriptSerializer _serializer;
         private readonly object _ioLock = new object();
+        private bool _configRecoveredFromBackup;
 
         public string LastError { get; private set; }
 
@@ -195,7 +196,14 @@ namespace PrePlay
                             string json = File.ReadAllText(candidate, Encoding.UTF8);
                             if (string.IsNullOrWhiteSpace(json)) continue;
                             T obj = _serializer.Deserialize<T>(json);
-                            if (obj != null) return obj;
+                            if (obj != null)
+                            {
+                                if (typeof(T) == typeof(AppConfig))
+                                {
+                                    _configRecoveredFromBackup = candidate == path + ".bak";
+                                }
+                                return obj;
+                            }
                         }
                     }
                     catch (Exception ex)
@@ -233,12 +241,23 @@ namespace PrePlay
 
                         if (File.Exists(path))
                         {
-                            File.Replace(tmpPath, path, bakPath, true);
+                            if (context == "SaveConfig" && path == _configPath && _configRecoveredFromBackup)
+                            {
+                                string corruptPath = _configPath + ".corrupt-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
+                                File.Move(path, corruptPath);
+                                File.Move(tmpPath, path);
+                            }
+                            else
+                            {
+                                File.Replace(tmpPath, path, bakPath, true);
+                            }
                         }
                         else
                         {
                             File.Move(tmpPath, path);
                         }
+                        if (context == "SaveConfig" && path == _configPath)
+                            _configRecoveredFromBackup = false;
                         LastError = null;
                         return true;
                     }

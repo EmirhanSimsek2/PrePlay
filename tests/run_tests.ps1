@@ -234,6 +234,10 @@ class Verifier
             File.WriteAllText(cfgPath, "{ CORRUPTED JSON !!!");
             AppConfig recovered = cfgMgr.LoadConfig();
             Assert(recovered.RestoreOnExit == false && recovered.SavedRules.Count == 1, "Corrupt config.json recovered automatically from .bak");
+            string originalBak = File.ReadAllText(cfgPath + ".bak");
+            Assert(cfgMgr.SaveConfig(recovered), "P2-1: Save after backup recovery succeeded");
+            Assert(File.ReadAllText(cfgPath + ".bak") == originalBak, "P2-1: Saving recovered config preserved the good .bak");
+            Assert(Directory.GetFiles(tempData, "config.json.corrupt-*").Length > 0, "P2-1: Corrupt config.json archived instead of replacing backup");
 
             // 2. System, Anti-Cheat, Peripheral, GPU, VPN, Store User-App Protection (K2 & K3)
             Assert(pm.IsProtected("vgtray", @"C:\Program Files\Riot Vanguard\vgtray.exe"), "Vanguard vgtray protected");
