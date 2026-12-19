@@ -64,6 +64,8 @@ namespace PrePlay
             { "SteamAutoStartMsg", "Steam game detected{0} • {1}" },
             { "SteamAutoStopMsg", "Steam game exited • {0}" },
             { "SteamSkippedEditor", "{0} was skipped during automatic Steam Game Mode to avoid interrupting document work." },
+            { "ClosedForceTerminated", " • Force terminated" },
+            { "ClosedGracefully", " • Cleanly closed" },
 
             // Failed Restore Panel
             { "FailedRestoreTitle", "Apps That Couldn't Be Restored — You Can Retry" },
@@ -256,6 +258,8 @@ namespace PrePlay
             { "SteamAutoStartMsg", "Steam oyunu algılandı{0} • {1}" },
             { "SteamAutoStopMsg", "Steam oyunu kapandı • {0}" },
             { "SteamSkippedEditor", "{0} otomatik Steam Oyun Modu sırasında belge çalışmalarına müdahale olmaması için atlandı." },
+            { "ClosedForceTerminated", " • Zorla sonlandırıldı" },
+            { "ClosedGracefully", " • Temiz kapatıldı" },
 
             // Failed Restore Panel
             { "FailedRestoreTitle", "Geri Açılamayan Uygulamalar — Tekrar Deneyebilirsin" },

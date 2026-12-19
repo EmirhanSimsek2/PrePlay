@@ -79,6 +79,7 @@ namespace PrePlay
         public double FreedCpuPercent { get; set; }
         public bool Restored { get; set; }
         public bool SkippedForSafety { get; set; }
+        public bool ForceTerminated { get; set; }
         public string ErrorMessage { get; set; }
     }
 

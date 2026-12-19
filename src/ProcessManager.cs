@@ -881,6 +881,31 @@ namespace PrePlay
                         }
                     }
 
+                    // P1-2: apps that hide themselves after WM_CLOSE may expose ownerless hidden
+                    // top-level windows. Send one more graceful close before any forced termination.
+                    Dictionary<int, List<IntPtr>> hiddenAfterClose = NativeMethods.GetHiddenOwnerlessWindowsByPid();
+                    foreach (PendingGroupClose pg in pendingGroups.Values)
+                    {
+                        foreach (TrackedProcess tp in pg.Processes)
+                        {
+                            if (NativeMethods.WaitForSingleObject(tp.Handle, 0) == NativeMethods.WAIT_OBJECT_0)
+                                continue;
+
+                            List<IntPtr> hidden;
+                            if (hiddenAfterClose.TryGetValue(tp.Pid, out hidden) && hidden != null)
+                            {
+                                foreach (IntPtr hwnd in hidden)
+                                {
+                                    if (NativeMethods.PostMessage(hwnd, NativeMethods.WM_CLOSE, IntPtr.Zero, IntPtr.Zero))
+                                    {
+                                        pg.SentHiddenClose = true;
+                                        sentAnyHiddenClose = true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     // Stage C (O1): Short graceful exit wait (up to 2s) for windowless tray apps that received hidden WM_CLOSE
                     if (sentAnyHiddenClose)
                     {
@@ -967,6 +992,8 @@ namespace PrePlay
                             if (NativeMethods.TerminateProcess(tp.Handle, 1))
                             {
                                 exited = NativeMethods.WaitForSingleObject(tp.Handle, 1500) == NativeMethods.WAIT_OBJECT_0;
+                                if (exited)
+                                    record.ForceTerminated = true;
                             }
                         }
 

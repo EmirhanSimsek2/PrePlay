@@ -273,6 +273,10 @@ class Verifier
             Assert(!ConfigManager.SuggestedHeavyApps.Contains("com.docker.backend"), "Docker backend excluded from suggestions");
             Assert(!ConfigManager.SuggestedHeavyApps.Contains("googledrivefs"), "O1: Google Drive FS excluded from auto-suggestions");
             Assert(!ConfigManager.SuggestedHeavyApps.Contains("qbittorrent"), "O1: qBittorrent excluded from auto-suggestions");
+            foreach (string cloud in new[] { "onedrive", "dropbox", "megasync", "nextcloud", "iclouddrive", "protondrive", "yandexdisk" })
+            {
+                Assert(!ConfigManager.SuggestedHeavyApps.Contains(cloud), "P1-2: Cloud sync " + cloud + " excluded from auto-suggestions");
+            }
             Assert(ConfigManager.SuggestedHeavyApps.Contains("chrome") && ConfigManager.SuggestedHeavyApps.Contains("spotify") &&
                    ConfigManager.SuggestedHeavyApps.Contains("spotifylauncher") && ConfigManager.SuggestedHeavyApps.Contains("ccxprocess"), "Expanded safe heavy apps kept in suggestions");
             Assert(ConfigManager.DocumentEditorApps.Contains("code") && ConfigManager.DocumentEditorApps.Contains("antigravity"), "Editor apps recognized for Select All safety");
@@ -347,6 +351,7 @@ class Verifier
             Assert(pFlush.HasExited && pFlush.ExitCode == 0, "LIVE Flush: Process exited gracefully with ExitCode=0 (not terminated early)");
             Assert(File.Exists(flushMarker) && File.ReadAllText(flushMarker) == "FLUSHED_OK", "LIVE Flush: Post-window disk flush completed intact!");
             Assert(flushSession.TotalProcessesClosed == 1, "LIVE Flush: Session counted 1 cleanly closed process");
+            Assert(flushSession.ClosedApps.Count == 1 && !flushSession.ClosedApps[0].ForceTerminated, "P1-2: Clean process exit is not classified as force-terminated");
             Assert(flushSession.BootTimeUtcTicks > 0, "O4: Active session records OS BootTimeUtcTicks");
 
             // 5b. LIVE O1: Windowless hidden tray app receives graceful WM_CLOSE and exits with ExitCode=0

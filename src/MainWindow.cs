@@ -2077,7 +2077,8 @@ namespace PrePlay
                     : Strings.Format("ClosedCountFormat",
                         captured.ProcessName,
                         captured.ProcessCount,
-                        string.IsNullOrEmpty(captured.ErrorMessage) ? "" : " • " + captured.ErrorMessage);
+                        (string.IsNullOrEmpty(captured.ErrorMessage) ? "" : " • " + captured.ErrorMessage)
+                        + (captured.ForceTerminated ? Strings.Get("ClosedForceTerminated") : Strings.Get("ClosedGracefully")));
 
                 nameStack.Children.Add(new TextBlock
                 {

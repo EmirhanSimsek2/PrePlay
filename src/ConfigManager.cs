@@ -33,9 +33,8 @@ namespace PrePlay
             // Media & Music
             "spotify", "spotifylauncher", "itunes", "applemusic", "tidal", "deezer",
             "vlc", "potplayermini64", "mpv", "mpc-hc64", "mpc-be64", "stremio", "plex", "jellyfinmediaplayer",
-            // Notes, Cloud Sync, Adobe Helpers & Heavy Desktop Extras
-            "notion", "obsidian", "onedrive", "dropbox",
-            "iclouddrive", "icloudphotos", "icloudservices", "megasync", "nextcloud", "protondrive", "yandexdisk",
+            // Notes, Adobe Helpers & Heavy Desktop Extras
+            "notion", "obsidian",
             "creative cloud", "ccxprocess", "coresync", "adobeipcbroker", "cclibrary", "adobe desktop service",
             "lively", "powertoys", "todoist", "ticktick", "evernote", "anytype", "logseq"
         };
