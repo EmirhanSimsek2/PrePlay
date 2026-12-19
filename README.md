@@ -66,6 +66,8 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 powershell -ExecutionPolicy Bypass -File .\tests\run_tests.ps1
 ```
 
+The build produces `out\PrePlay.exe`; test runs copy it into a temporary test directory and do not overwrite repository source artifacts.
+
 ## Known Limitations
 
 - Steam is the only integrated automatic game-launch detector.
