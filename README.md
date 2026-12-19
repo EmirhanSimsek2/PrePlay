@@ -12,7 +12,7 @@ No account required, no background telemetry, no installer, and **0% CPU** usage
   - Supports standard **Win32** apps, **Microsoft Store / MSIX** apps (via `AppUserModelId`), and **Squirrel/Electron** apps (such as Discord via `Update.exe --processStart`).
   - Any app that fails to relaunch appears in a dedicated retry banner with per-app **Retry** buttons instead of failing silently.
 - **Steam and Startup Automation:** Automatically enter Game Mode for detected Steam sessions, and optionally start PrePlay with Windows in minimized tray mode.
-- **Session Recovery:** Active close sessions are saved progressively, so a crash or restart does not silently discard the restore list.
+- **Session Recovery:** Active close sessions are saved progressively during closing. A crash during the initial WM_CLOSE/flush phase may still leave only a partial or no restore record.
 - **Unsaved Data Protection (On by Default):**
   - Sends `WM_CLOSE` in parallel to windowed apps and waits for windows to close **plus** an additional post-window flush period (up to 3.5s) so browsers (Chrome, Edge, Firefox) and Office/Outlook finish writing profiles and data cleanly to disk.
   - If an app refuses to close and keeps a visible window open (e.g., a *"Save changes?"* prompt in Word or Paint), it is **never force-killed** — it is safely skipped and marked as **Protected** (with an optional confirmed **Force Close** button if an app is frozen).
@@ -71,5 +71,6 @@ The build produces `out\PrePlay.exe`; test runs copy it into a temporary test di
 ## Known Limitations
 
 - Steam is the only integrated automatic game-launch detector.
-- A small number of apps that hide themselves to the tray may require a force-close confirmation.
-- Original process arguments are preserved for standard-user relaunches, but elevated relaunches do not accept restored arguments.
+- Apps that hide themselves to the tray can be force-terminated after the configured graceful-close and flush waits; confirmed data-safety protection still prevents visible save dialogs from being force-killed.
+- Safe process arguments are preserved for standard-user relaunches; arguments containing token, password, secret, API key, or authorization values are removed. Elevated relaunches do not accept restored arguments.
+- Chromium/Electron applications with multiple browser windows should be tested after restore; this version does not verify or intentionally preserve a specific "continue where you left off" window session.
