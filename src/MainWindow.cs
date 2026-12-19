@@ -48,6 +48,8 @@ namespace PrePlay
         private bool _suppressAutoSteamEvent;
         private bool _suppressStartWithWindowsEvent;
         private CheckBox _startWithWindowsCheck;
+        private CheckBox _gracefulCloseCheck;
+        private CheckBox _minimizeToTrayCheck;
         private bool _shownMinimizeBalloon;
         private string _mouseDownRowKey;
         private string _lastClickedRowKey;
@@ -367,6 +369,10 @@ namespace PrePlay
             _autoSteamCheck.ToolTip = Strings.Get("CheckAutoSteamTip");
             _startWithWindowsCheck.Content = Strings.Get("CheckStartWithWindows");
             _startWithWindowsCheck.ToolTip = Strings.Get("CheckStartWithWindowsTip");
+            _gracefulCloseCheck.Content = Strings.Get("CheckGracefulClose");
+            _gracefulCloseCheck.ToolTip = Strings.Get("CheckGracefulCloseTip");
+            _minimizeToTrayCheck.Content = Strings.Get("CheckMinimizeToTray");
+            _minimizeToTrayCheck.ToolTip = Strings.Get("CheckMinimizeToTrayTip");
 
             _failedRestoreTitleText.Text = Strings.Get("FailedRestoreTitle");
             _dismissFailedBtn.Content = Strings.Get("BtnDismiss");
@@ -1088,9 +1094,33 @@ namespace PrePlay
             _startWithWindowsCheck.Checked += OnStartWithWindowsChanged;
             _startWithWindowsCheck.Unchecked += OnStartWithWindowsChanged;
 
+            _gracefulCloseCheck = new CheckBox
+            {
+                Content = Strings.Get("CheckGracefulClose"),
+                Style = (Style)Resources["ModernCheckBox"],
+                IsChecked = _config.GracefulCloseFirst,
+                Margin = new Thickness(0, 5, 0, 0),
+                ToolTip = Strings.Get("CheckGracefulCloseTip")
+            };
+            _gracefulCloseCheck.Checked += OnAdvancedSettingChanged;
+            _gracefulCloseCheck.Unchecked += OnAdvancedSettingChanged;
+
+            _minimizeToTrayCheck = new CheckBox
+            {
+                Content = Strings.Get("CheckMinimizeToTray"),
+                Style = (Style)Resources["ModernCheckBox"],
+                IsChecked = _config.MinimizeToTrayOnClose,
+                Margin = new Thickness(0, 5, 0, 0),
+                ToolTip = Strings.Get("CheckMinimizeToTrayTip")
+            };
+            _minimizeToTrayCheck.Checked += OnAdvancedSettingChanged;
+            _minimizeToTrayCheck.Unchecked += OnAdvancedSettingChanged;
+
             rightOptions.Children.Add(_protectUnsavedCheck);
             rightOptions.Children.Add(_autoSteamCheck);
             rightOptions.Children.Add(_startWithWindowsCheck);
+            rightOptions.Children.Add(_gracefulCloseCheck);
+            rightOptions.Children.Add(_minimizeToTrayCheck);
             Grid.SetColumn(rightOptions, 1);
             toggleGrid.Children.Add(rightOptions);
 
@@ -1497,6 +1527,16 @@ namespace PrePlay
             SetFooterStatus(enabled
                 ? Strings.Get("StatusStartupEnabled")
                 : Strings.Get("StatusStartupDisabled"));
+        }
+
+        private void OnAdvancedSettingChanged(object sender, RoutedEventArgs e)
+        {
+            if (_gracefulCloseCheck == null || _minimizeToTrayCheck == null)
+                return;
+            _config.GracefulCloseFirst = _gracefulCloseCheck.IsChecked == true;
+            _config.MinimizeToTrayOnClose = _minimizeToTrayCheck.IsChecked == true;
+            SaveConfigWithFeedback();
+            SetFooterStatus(Strings.Get("StatusAdvancedSettingsSaved"));
         }
 
         private void SetAutoSteamMode(bool enabled)

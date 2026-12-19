@@ -670,6 +670,9 @@ class Verifier
                 "IgnoredApps, AutoSteamGameMode & StartWithWindows persisted and reloaded accurately");
             Assert(StartupManager.BuildStartupCommand(@"C:\Apps\PrePlay.exe") == "\"C:\\Apps\\PrePlay.exe\" --minimized",
                 "P1-5: Windows startup command uses minimized launch");
+            Assert(ShortcutHelper.GetDesktopShortcutNames()[0] == "PrePlay.lnk" &&
+                   ShortcutHelper.GetDesktopShortcutNames()[1] == "PrePlay - Game Mode.lnk",
+                "P3-6: Desktop shortcut names are language-independent");
             extLoaded.AutoSteamGameMode = false;
             cfgMgr.SaveConfig(extLoaded);
 

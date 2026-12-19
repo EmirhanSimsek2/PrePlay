@@ -7,19 +7,47 @@ namespace PrePlay
 {
     public static class ShortcutHelper
     {
+        public static string[] GetDesktopShortcutNames()
+        {
+            return new string[] { "PrePlay.lnk", "PrePlay - Game Mode.lnk" };
+        }
+
         public static string CreateDesktopShortcuts()
         {
             string exePath = Assembly.GetExecutingAssembly().Location;
             string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
             string workDir = Path.GetDirectoryName(exePath);
 
-            string appShortcut = Path.Combine(desktop, Strings.Get("ShortcutAppName"));
-            string toggleShortcut = Path.Combine(desktop, Strings.Get("ShortcutToggleName"));
+            RemoveLegacyLanguageShortcuts(desktop);
+            string appShortcut = Path.Combine(desktop, "PrePlay.lnk");
+            string toggleShortcut = Path.Combine(desktop, "PrePlay - Game Mode.lnk");
 
             CreateShortcut(appShortcut, exePath, "", workDir, Strings.Get("ShortcutAppDesc"));
             CreateShortcut(toggleShortcut, exePath, "--toggle", workDir, Strings.Get("ShortcutToggleDesc"));
 
             return desktop;
+        }
+
+        private static void RemoveLegacyLanguageShortcuts(string desktop)
+        {
+            string[] legacyNames = new string[]
+            {
+                "PrePlay.lnk",
+                "PrePlay - Oyun Modu (Tek Tik).lnk",
+                "PrePlay — Oyun Modu (Tek Tık).lnk",
+                "PrePlay - Game Mode (One Click).lnk",
+                "PrePlay - Oyun Modu.lnk"
+            };
+            foreach (string name in legacyNames)
+            {
+                try
+                {
+                    string path = Path.Combine(desktop, name);
+                    if (File.Exists(path))
+                        File.Delete(path);
+                }
+                catch { }
+            }
         }
 
         private static void CreateShortcut(string lnkPath, string targetPath, string arguments, string workingDir, string description)
