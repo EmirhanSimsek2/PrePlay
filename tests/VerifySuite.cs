@@ -548,6 +548,9 @@ class Verifier
                 "IgnoredApps, AutoSteamGameMode & StartWithWindows persisted and reloaded accurately");
             Assert(StartupManager.BuildStartupCommand(@"C:\Apps\PrePlay.exe") == "\"C:\\Apps\\PrePlay.exe\" --minimized",
                 "P1-5: Windows startup command uses minimized launch");
+            Assert(StartupManager.CommandsNeedReconcile("\"C:\\Old\\PrePlay.exe\" --minimized",
+                "\"C:\\New\\PrePlay.exe\" --minimized"),
+                "B-10: Startup registry command is reconciled when exe path changes");
             Assert(ShortcutHelper.GetDesktopShortcutNames()[0] == "PrePlay.lnk" &&
                    ShortcutHelper.GetDesktopShortcutNames()[1] == "PrePlay - Game Mode.lnk",
                 "P3-6: Desktop shortcut names are language-independent");
