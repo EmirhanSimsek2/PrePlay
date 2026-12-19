@@ -95,6 +95,19 @@ namespace PrePlay
             return SteamReconcileAction.None;
         }
 
+        public static List<ClosedAppRecord> GetRetainedRestoreCandidates(GameModeSession session)
+        {
+            if (session == null || session.ClosedApps == null)
+                return new List<ClosedAppRecord>();
+
+            return session.ClosedApps
+                .Where(a => a != null &&
+                    !a.Restored &&
+                    !a.SkippedForSafety &&
+                    a.ProcessCount > 0)
+                .ToList();
+        }
+
         private class RunningRowVisual
         {
             public string GroupKey;
@@ -205,6 +218,7 @@ namespace PrePlay
                 {
                     _session.IsActive = false;
                     _configManager.SaveSession(_session);
+                    _failedRestoreApps = GetRetainedRestoreCandidates(_session);
                     _clearedStaleBootSession = true;
                 }
             }
@@ -289,7 +303,10 @@ namespace PrePlay
 
             ApplyLanguage(false);
             if (_clearedStaleBootSession)
+            {
                 SetFooterStatus(Strings.Get("StatusStaleSessionRetained"));
+                RenderFailedRestorePanel();
+            }
             RefreshDataAsync();
             SyncRefreshTimerState();
         }

@@ -501,6 +501,12 @@ class Verifier
             Assert(modeController.ResolveToggle(true, false, false, 1) == GameModeTransition.Busy, "B-5: Controller resolves busy toggle separately");
             Assert(modeController.ResolveSteam(false, false, true, true, 0, 1) == GameModeTransition.Stop, "P3-1: Controller resolves Steam session exit to Stop");
 
+            GameModeSession retainedSession = new GameModeSession { IsActive = false };
+            retainedSession.ClosedApps.Add(new ClosedAppRecord { ProcessName = "notepad", ProcessCount = 1, ExecutablePath = @"C:\Windows\notepad.exe" });
+            retainedSession.ClosedApps.Add(new ClosedAppRecord { ProcessName = "protected", ProcessCount = 0, SkippedForSafety = true });
+            Assert(MainWindow.GetRetainedRestoreCandidates(retainedSession).Count == 1,
+                "B-4: Retained stale session exposes restorable closed apps, excluding protected records");
+
             // 8f. EN/TR Strings dictionary key & placeholder parity via Reflection
             {
                 FieldInfo enField = typeof(Strings).GetField("En", BindingFlags.NonPublic | BindingFlags.Static);
