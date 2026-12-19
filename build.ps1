@@ -4,7 +4,9 @@ $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $SrcDir = Join-Path $Root "src"
 $AssetsDir = Join-Path $Root "assets"
 $IconPath = Join-Path $AssetsDir "app.ico"
-$OutExe = Join-Path $Root "PrePlay.exe"
+$OutDir = Join-Path $Root "out"
+$OutExe = Join-Path $OutDir "PrePlay.exe"
+New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
 New-Item -ItemType Directory -Force -Path $AssetsDir | Out-Null
 
