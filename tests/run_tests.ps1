@@ -16,11 +16,26 @@ $WpfDir = Join-Path $FwDir "WPF"
 
 $TempWork = Join-Path $env:TEMP ("OyunOncesiTests_" + [Guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Force -Path $TempWork | Out-Null
+$ElevatedDummyDir = $null
+$DummyAppDir = $TempWork
+
+$Identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+try {
+    $Principal = New-Object Security.Principal.WindowsPrincipal($Identity)
+    if ($Principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        $ElevatedDummyDir = Join-Path $env:ProgramFiles ("PrePlayTests_" + [Guid]::NewGuid().ToString("N"))
+        New-Item -ItemType Directory -Force -Path $ElevatedDummyDir | Out-Null
+        $DummyAppDir = $ElevatedDummyDir
+    }
+}
+finally {
+    $Identity.Dispose()
+}
 
 try {
     # 1. Headless dummy app (12 MB Private RAM)
     $dummyCs = Join-Path $TempWork "OyunOncesiDummyApp.cs"
-    $dummyExe = Join-Path $TempWork "OyunOncesiDummyApp.exe"
+    $dummyExe = Join-Path $DummyAppDir "OyunOncesiDummyApp.exe"
     @"
 using System;
 using System.Threading;
@@ -169,5 +184,8 @@ class TrayForm : Form {
 finally {
     if (Test-Path $TempWork) {
         Remove-Item -Path $TempWork -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    if ($ElevatedDummyDir -and (Test-Path $ElevatedDummyDir)) {
+        Remove-Item -Path $ElevatedDummyDir -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
