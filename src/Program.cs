@@ -40,7 +40,6 @@ namespace PrePlay
             ConfigManager configManager = new ConfigManager();
             AppConfig initialCfg = configManager.LoadConfig();
             Strings.CurrentLanguage = initialCfg.Language;
-            StartupManager.Reconcile(initialCfg.StartWithWindows);
 
             bool createdNew;
             using (Mutex mutex = new Mutex(true, MutexName, out createdNew))
@@ -65,6 +64,8 @@ namespace PrePlay
                     }
                     return;
                 }
+
+                StartupManager.Reconcile(initialCfg.StartWithWindows);
 
                 EventWaitHandle showEvent = CreateCurrentUserEvent(ShowEventName);
                 EventWaitHandle toggleEvent = CreateCurrentUserEvent(ToggleEventName);
