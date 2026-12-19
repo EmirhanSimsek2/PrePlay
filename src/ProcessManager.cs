@@ -218,6 +218,23 @@ namespace PrePlay
             return steamAutoMode && isDocumentEditor;
         }
 
+        public static ClosedAppRecord CreateSteamSkippedEditorRecord(string processName, string exePath, string appUserModelId)
+        {
+            string displayName = processName;
+            return new ClosedAppRecord
+            {
+                GroupKey = ComputeGroupKey(processName, exePath),
+                ProcessName = processName,
+                DisplayName = displayName,
+                ExecutablePath = exePath,
+                AppUserModelId = appUserModelId,
+                WorkingDirectory = !string.IsNullOrEmpty(exePath) ? Path.GetDirectoryName(exePath) : null,
+                ProcessCount = 0,
+                SkippedForSafety = true,
+                ErrorMessage = Strings.Format("SteamSkippedEditor", displayName)
+            };
+        }
+
         public static string ExtractProcessArguments(string commandLine)
         {
             if (string.IsNullOrWhiteSpace(commandLine)) return null;
@@ -780,6 +797,7 @@ namespace PrePlay
             Dictionary<int, List<IntPtr>> hiddenWindowsBefore = NativeMethods.GetHiddenOwnerlessWindowsByPid();
             Dictionary<int, string> processArguments = TryGetProcessArgumentsMap();
             Dictionary<string, PendingGroupClose> pendingGroups = new Dictionary<string, PendingGroupClose>(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> skippedSteamEditorKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             // Step 1: Open & HOLD Win32 handles for every verified target process (prevents PID reuse - O2 & K2)
             Process[] allProcs = Process.GetProcesses();
@@ -833,8 +851,11 @@ namespace PrePlay
                     if (ShouldSkipDocumentEditor(skipDocumentEditorsForSteam,
                         ConfigManager.DocumentEditorApps.Contains(effectiveName)))
                     {
-                        session.Warnings.Add(Strings.Format("SteamSkippedEditor",
-                            ResolveDisplayName(effectiveName, exePath)));
+                        string editorGroupKey = ComputeGroupKey(effectiveName, exePath);
+                        if (skippedSteamEditorKeys.Add(editorGroupKey))
+                        {
+                            session.ClosedApps.Add(CreateSteamSkippedEditorRecord(effectiveName, exePath, aumid));
+                        }
                         NativeMethods.CloseHandle(handle);
                         continue;
                     }

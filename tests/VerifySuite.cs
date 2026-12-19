@@ -141,6 +141,9 @@ class Verifier
             Assert(ConfigManager.DocumentEditorApps.Contains("code") && ConfigManager.DocumentEditorApps.Contains("antigravity"), "Editor apps recognized for Select All safety");
             Assert(ProcessManager.ShouldSkipDocumentEditor(true, true), "P1-1: Automatic Steam mode skips document editors");
             Assert(!ProcessManager.ShouldSkipDocumentEditor(false, true), "P1-1: Manual Game Mode still allows document editor handling");
+            ClosedAppRecord skippedEditor = ProcessManager.CreateSteamSkippedEditorRecord("code", @"C:\Apps\Microsoft VS Code\Code.exe", null);
+            Assert(skippedEditor.SkippedForSafety && skippedEditor.ProcessCount == 0 && !string.IsNullOrEmpty(skippedEditor.ErrorMessage),
+                "B-3: Steam-skipped editor becomes a protected summary record");
             Assert(ProcessManager.ExtractProcessArguments("\"C:\\Program Files\\App\\app.exe\" --minimized --profile test") == "--minimized --profile test",
                 "P1-4: Quoted executable command line extracts only original arguments");
             Assert(ProcessManager.ExtractProcessArguments(@"C:\Apps\app.exe --hidden") == "--hidden",
