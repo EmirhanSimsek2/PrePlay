@@ -26,6 +26,7 @@ namespace PrePlay
         public bool ProtectUnsavedWindows { get; set; }
         public bool ShowBackgroundProcesses { get; set; }
         public bool AutoSteamGameMode { get; set; }
+        public bool StartWithWindows { get; set; }
         public string Language { get; set; }
 
         public AppConfig()
@@ -39,6 +40,7 @@ namespace PrePlay
             ProtectUnsavedWindows = true;
             ShowBackgroundProcesses = true;
             AutoSteamGameMode = false;
+            StartWithWindows = false;
             Language = "en";
         }
     }

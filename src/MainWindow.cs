@@ -46,6 +46,8 @@ namespace PrePlay
         private bool _showRunningWhileActive;
         private bool _suppressToggleEvent;
         private bool _suppressAutoSteamEvent;
+        private bool _suppressStartWithWindowsEvent;
+        private CheckBox _startWithWindowsCheck;
         private bool _shownMinimizeBalloon;
         private string _mouseDownRowKey;
         private string _lastClickedRowKey;
@@ -363,6 +365,8 @@ namespace PrePlay
             _protectUnsavedCheck.ToolTip = Strings.Get("CheckProtectUnsavedTip");
             _autoSteamCheck.Content = Strings.Get("CheckAutoSteam");
             _autoSteamCheck.ToolTip = Strings.Get("CheckAutoSteamTip");
+            _startWithWindowsCheck.Content = Strings.Get("CheckStartWithWindows");
+            _startWithWindowsCheck.ToolTip = Strings.Get("CheckStartWithWindowsTip");
 
             _failedRestoreTitleText.Text = Strings.Get("FailedRestoreTitle");
             _dismissFailedBtn.Content = Strings.Get("BtnDismiss");
@@ -1073,8 +1077,20 @@ namespace PrePlay
             _autoSteamCheck.Checked += OnAutoSteamCheckChanged;
             _autoSteamCheck.Unchecked += OnAutoSteamCheckChanged;
 
+            _startWithWindowsCheck = new CheckBox
+            {
+                Content = Strings.Get("CheckStartWithWindows"),
+                Style = (Style)Resources["ModernCheckBox"],
+                IsChecked = _config.StartWithWindows,
+                Margin = new Thickness(0, 5, 0, 0),
+                ToolTip = Strings.Get("CheckStartWithWindowsTip")
+            };
+            _startWithWindowsCheck.Checked += OnStartWithWindowsChanged;
+            _startWithWindowsCheck.Unchecked += OnStartWithWindowsChanged;
+
             rightOptions.Children.Add(_protectUnsavedCheck);
             rightOptions.Children.Add(_autoSteamCheck);
+            rightOptions.Children.Add(_startWithWindowsCheck);
             Grid.SetColumn(rightOptions, 1);
             toggleGrid.Children.Add(rightOptions);
 
@@ -1461,6 +1477,26 @@ namespace PrePlay
         {
             if (_suppressAutoSteamEvent) return;
             SetAutoSteamMode(_autoSteamCheck.IsChecked == true);
+        }
+
+        private void OnStartWithWindowsChanged(object sender, RoutedEventArgs e)
+        {
+            if (_suppressStartWithWindowsEvent) return;
+            bool enabled = _startWithWindowsCheck.IsChecked == true;
+            if (!StartupManager.SetEnabled(enabled))
+            {
+                _suppressStartWithWindowsEvent = true;
+                _startWithWindowsCheck.IsChecked = _config.StartWithWindows;
+                _suppressStartWithWindowsEvent = false;
+                SetFooterStatus(Strings.Get("StatusStartupUpdateFailed"));
+                return;
+            }
+
+            _config.StartWithWindows = enabled;
+            SaveConfigWithFeedback();
+            SetFooterStatus(enabled
+                ? Strings.Get("StatusStartupEnabled")
+                : Strings.Get("StatusStartupDisabled"));
         }
 
         private void SetAutoSteamMode(bool enabled)

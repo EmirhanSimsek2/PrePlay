@@ -648,11 +648,14 @@ class Verifier
             // 9. IgnoredApps & AutoSteamGameMode persistence + UI/Tray smoke test
             AppConfig extCfg = cfgMgr.LoadConfig();
             extCfg.AutoSteamGameMode = true;
+            extCfg.StartWithWindows = true;
             extCfg.IgnoredApps.Add(new SavedAppRule { RuleKey = "eartrumpet|c:\\app\\eartrumpet.exe", ProcessName = "EarTrumpet", ExecutablePath = @"C:\app\EarTrumpet.exe", DisplayName = "EarTrumpet" });
             Assert(cfgMgr.SaveConfig(extCfg), "Config with IgnoredApps & AutoSteamGameMode saved atomically");
             AppConfig extLoaded = cfgMgr.LoadConfig();
-            Assert(extLoaded.AutoSteamGameMode && extLoaded.IgnoredApps.Count == 1 && extLoaded.IgnoredApps[0].ProcessName == "EarTrumpet",
-                "IgnoredApps & AutoSteamGameMode persisted and reloaded accurately");
+            Assert(extLoaded.AutoSteamGameMode && extLoaded.StartWithWindows && extLoaded.IgnoredApps.Count == 1 && extLoaded.IgnoredApps[0].ProcessName == "EarTrumpet",
+                "IgnoredApps, AutoSteamGameMode & StartWithWindows persisted and reloaded accurately");
+            Assert(StartupManager.BuildStartupCommand(@"C:\Apps\PrePlay.exe") == "\"C:\\Apps\\PrePlay.exe\" --minimized",
+                "P1-5: Windows startup command uses minimized launch");
             extLoaded.AutoSteamGameMode = false;
             cfgMgr.SaveConfig(extLoaded);
 
