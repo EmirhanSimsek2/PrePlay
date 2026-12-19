@@ -510,6 +510,34 @@ class Verifier
             Assert(modeController.ResolveToggle(true, false, false, 1) == GameModeTransition.Busy, "B-5: Controller resolves busy toggle separately");
             Assert(modeController.ResolveSteam(false, false, true, true, 0, 1) == GameModeTransition.Stop, "P3-1: Controller resolves Steam session exit to Stop");
 
+            string previousLanguage = Strings.CurrentLanguage;
+            Strings.CurrentLanguage = "en";
+            GameModeSession messageSession = new GameModeSession { TotalFreedBytes = 4096 };
+            messageSession.ClosedApps.Add(new ClosedAppRecord { ProcessCount = 1 });
+            Assert(GameModeMessages.Activated(messageSession) ==
+                Strings.Format("MsgActivated", 1, ConfigManager.FormatBytes(4096), ""),
+                "GameModeMessages: closed app activation message preserved");
+            messageSession.ClosedApps.Add(new ClosedAppRecord { ProcessCount = 0, SkippedForSafety = true });
+            Assert(GameModeMessages.Activated(messageSession) ==
+                Strings.Format("MsgActivated", 1, ConfigManager.FormatBytes(4096), Strings.Format("MsgActivatedSkippedSuffix", 1)),
+                "GameModeMessages: closed and safety-skipped activation message preserved");
+            GameModeSession skippedMessageSession = new GameModeSession();
+            skippedMessageSession.ClosedApps.Add(new ClosedAppRecord { ProcessCount = 0, SkippedForSafety = true });
+            Assert(GameModeMessages.Activated(skippedMessageSession) ==
+                Strings.Format("MsgActivatedOnlySkipped", 1),
+                "GameModeMessages: only-skipped activation message preserved");
+            Assert(GameModeMessages.Activated(new GameModeSession()) == Strings.Get("MsgActivatedNone"),
+                "GameModeMessages: no-closed-app activation message preserved");
+            Assert(GameModeMessages.Deactivated(true, 2, 0) == Strings.Format("MsgDeactivatedRestored", 2) &&
+                   GameModeMessages.Deactivated(true, 0, 1) == Strings.Get("MsgDeactivatedAlreadyRunning") &&
+                   GameModeMessages.Deactivated(true, 0, 0) == Strings.Get("MsgDeactivatedNoneToRestore") &&
+                   GameModeMessages.Deactivated(false, 0, 0) == Strings.Get("MsgDeactivatedNoRestore"),
+                "GameModeMessages: restore completion messages preserved");
+            Assert(GameModeMessages.DeactivatedPartialFail(1, 2, "A, B") ==
+                Strings.Format("MsgDeactivatedPartialFail", 1, 2, "A, B"),
+                "GameModeMessages: partial restore failure message preserved");
+            Strings.CurrentLanguage = previousLanguage;
+
             GameModeSession retainedSession = new GameModeSession { IsActive = false };
             retainedSession.ClosedApps.Add(new ClosedAppRecord { ProcessName = "notepad", ProcessCount = 1, ExecutablePath = @"C:\Windows\notepad.exe" });
             retainedSession.ClosedApps.Add(new ClosedAppRecord { ProcessName = "protected", ProcessCount = 0, SkippedForSafety = true });

@@ -248,25 +248,7 @@ namespace PrePlay
                         SyncTrayState();
                         RefreshDataAsync();
 
-                        int closedApps = _session.ClosedApps.Count(a => !a.SkippedForSafety && a.ProcessCount > 0);
-                        int skippedApps = _session.ClosedApps.Count(a => a.SkippedForSafety);
-
-                        string msg;
-                        if (closedApps > 0)
-                        {
-                            msg = Strings.Format("MsgActivated",
-                                closedApps,
-                                ConfigManager.FormatBytes(_session.TotalFreedBytes),
-                                skippedApps > 0 ? Strings.Format("MsgActivatedSkippedSuffix", skippedApps) : "");
-                        }
-                        else if (skippedApps > 0)
-                        {
-                            msg = Strings.Format("MsgActivatedOnlySkipped", skippedApps);
-                        }
-                        else
-                        {
-                            msg = Strings.Get("MsgActivatedNone");
-                        }
+                        string msg = GameModeMessages.Activated(_session);
 
                         SetFooterStatus(msg);
                         if (fromTrayOrShortcut || !IsVisible)
@@ -306,7 +288,7 @@ namespace PrePlay
                                 .ToList();
 
                             string failedNames = string.Join(", ", res.FailedApps);
-                            string msg = Strings.Format("MsgDeactivatedPartialFail",
+                            string msg = GameModeMessages.DeactivatedPartialFail(
                                 res.RestoredCount, res.FailedApps.Count, failedNames);
 
                             _session = new GameModeSession { IsActive = false };
@@ -338,20 +320,8 @@ namespace PrePlay
                         SyncTrayState();
                         RefreshDataAsync();
 
-                        string okMsg;
-                        if (shouldRestore)
-                        {
-                            if (res.RestoredCount > 0)
-                                okMsg = Strings.Format("MsgDeactivatedRestored", res.RestoredCount);
-                            else if (res.AlreadyRunningCount > 0)
-                                okMsg = Strings.Get("MsgDeactivatedAlreadyRunning");
-                            else
-                                okMsg = Strings.Get("MsgDeactivatedNoneToRestore");
-                        }
-                        else
-                        {
-                            okMsg = Strings.Get("MsgDeactivatedNoRestore");
-                        }
+                        string okMsg = GameModeMessages.Deactivated(
+                            shouldRestore, res.RestoredCount, res.AlreadyRunningCount);
 
                         if (fromSteamStop)
                             okMsg = Strings.Format("SteamAutoStopMsg", okMsg);
@@ -482,25 +452,7 @@ namespace PrePlay
                     SyncTrayState();
                     RefreshDataAsync();
 
-                    int closedApps = _session.ClosedApps.Count(a => !a.SkippedForSafety && a.ProcessCount > 0);
-                    int skippedApps = _session.ClosedApps.Count(a => a.SkippedForSafety);
-
-                    string baseMsg;
-                    if (closedApps > 0)
-                    {
-                        baseMsg = Strings.Format("MsgActivated",
-                            closedApps,
-                            ConfigManager.FormatBytes(_session.TotalFreedBytes),
-                            skippedApps > 0 ? Strings.Format("MsgActivatedSkippedSuffix", skippedApps) : "");
-                    }
-                    else if (skippedApps > 0)
-                    {
-                        baseMsg = Strings.Format("MsgActivatedOnlySkipped", skippedApps);
-                    }
-                    else
-                    {
-                        baseMsg = Strings.Get("MsgActivatedNone");
-                    }
+                    string baseMsg = GameModeMessages.Activated(_session);
 
                     string gameSuffix = !string.IsNullOrWhiteSpace(gameName) ? " (" + gameName + ")" : "";
                     string fullMsg = Strings.Format("SteamAutoStartMsg", gameSuffix, baseMsg);
