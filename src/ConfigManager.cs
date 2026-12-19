@@ -19,7 +19,7 @@ namespace PrePlay
         public string LastError { get; private set; }
 
         /// <summary>
-        /// Safe, common heavy background apps suggested by 1-click "Önerilenleri Seç" (K1 & K3).
+        /// Safe, common heavy background apps suggested by one-click selection.
         /// Deliberately excludes DRM game launchers, active voice-chat (Discord), document editors
         /// (Word/Excel/VS), and container/sync backends that risk data loss or break running games.
         /// </summary>
@@ -41,7 +41,7 @@ namespace PrePlay
         };
 
         /// <summary>
-        /// Document/project editing apps that frequently hold unsaved user work (K1).
+        /// Document/project editing apps that frequently hold unsaved user work.
         /// </summary>
         public static readonly HashSet<string> DocumentEditorApps = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -227,7 +227,7 @@ namespace PrePlay
         }
 
         /// <summary>
-        /// Atomic write using flushed .tmp + File.Replace with .bak recovery and transient lock retry (O4 & L8).
+        /// Atomic write using a flushed temporary file, backup recovery, and transient lock retry.
         /// </summary>
         private bool WriteJsonAtomically(string path, object data, string context)
         {
