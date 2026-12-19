@@ -265,6 +265,42 @@ namespace PrePlay
             return null;
         }
 
+        public static string BuildBrowserRestoreArguments(string processName, string exePath, string savedArguments)
+        {
+            string expectedPath;
+            if (string.Equals(processName, "chrome", StringComparison.OrdinalIgnoreCase))
+                expectedPath = @"\Google\Chrome\Application\chrome.exe";
+            else if (string.Equals(processName, "msedge", StringComparison.OrdinalIgnoreCase))
+                expectedPath = @"\Microsoft\Edge\Application\msedge.exe";
+            else if (string.Equals(processName, "brave", StringComparison.OrdinalIgnoreCase))
+                expectedPath = @"\BraveSoftware\Brave-Browser\Application\brave.exe";
+            else if (string.Equals(processName, "vivaldi", StringComparison.OrdinalIgnoreCase))
+                expectedPath = @"\Vivaldi\Application\vivaldi.exe";
+            else
+                return savedArguments;
+
+            if (string.IsNullOrEmpty(exePath) ||
+                !exePath.Replace('/', '\\').EndsWith(expectedPath, StringComparison.OrdinalIgnoreCase))
+                return savedArguments;
+
+            if (!string.IsNullOrEmpty(savedArguments) &&
+                (Regex.IsMatch(savedArguments, @"(?:^|\s)--app(?:-id)?=", RegexOptions.IgnoreCase) ||
+                 savedArguments.IndexOf("http://", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 savedArguments.IndexOf("https://", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 savedArguments.IndexOf("file://", StringComparison.OrdinalIgnoreCase) >= 0))
+                return savedArguments;
+
+            if (!string.IsNullOrWhiteSpace(savedArguments) &&
+                Regex.IsMatch(savedArguments, @"(?:^|\s)--restore-last-session(?:=|\s|$)", RegexOptions.IgnoreCase))
+                return savedArguments;
+
+            if (string.IsNullOrWhiteSpace(savedArguments))
+                return "--restore-last-session";
+
+            string separator = char.IsWhiteSpace(savedArguments[savedArguments.Length - 1]) ? string.Empty : " ";
+            return savedArguments + separator + "--restore-last-session";
+        }
+
         public static string TryGetProcessArguments(int pid)
         {
             try
@@ -1406,8 +1442,17 @@ namespace PrePlay
                 FileName = rec.ExecutablePath,
                 UseShellExecute = true
             };
-            if (!isElevated && !string.IsNullOrEmpty(rec.Arguments))
-                psi.Arguments = rec.Arguments;
+            string restoreArguments = BuildBrowserRestoreArguments(rec.ProcessName, rec.ExecutablePath, rec.Arguments);
+            if (!isElevated && !string.IsNullOrEmpty(restoreArguments))
+                psi.Arguments = restoreArguments;
+            else if (isElevated &&
+                     BuildBrowserRestoreArguments(rec.ProcessName, rec.ExecutablePath, null) == "--restore-last-session" &&
+                     !Regex.IsMatch(rec.Arguments ?? string.Empty, @"(?:^|\s)--app(?:-id)?=", RegexOptions.IgnoreCase) &&
+                     (rec.Arguments == null ||
+                      (rec.Arguments.IndexOf("http://", StringComparison.OrdinalIgnoreCase) < 0 &&
+                       rec.Arguments.IndexOf("https://", StringComparison.OrdinalIgnoreCase) < 0 &&
+                       rec.Arguments.IndexOf("file://", StringComparison.OrdinalIgnoreCase) < 0)))
+                Trace.WriteLine("Elevated restore omitted Chromium session arguments for " + rec.ProcessName + ".");
             if (!string.IsNullOrEmpty(rec.WorkingDirectory) && Directory.Exists(rec.WorkingDirectory))
             {
                 psi.WorkingDirectory = rec.WorkingDirectory;

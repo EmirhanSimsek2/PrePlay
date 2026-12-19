@@ -161,6 +161,28 @@ class Verifier
                 "B-9: Sensitive token arguments in separate-value form are removed");
             Assert(ProcessManager.ExtractProcessArguments(@"C:\Program Files\App\App.exe --hidden") == "--hidden",
                 "B-9: Executable paths containing spaces are split correctly");
+            string chromePath = @"C:\Program Files\Google\Chrome\Application\chrome.exe";
+            Assert(ProcessManager.BuildBrowserRestoreArguments("chrome", chromePath, null) == "--restore-last-session",
+                "Restore args: Chrome receives last-session flag without saved args");
+            Assert(ProcessManager.BuildBrowserRestoreArguments("chrome", chromePath, "--profile-directory=\"Profile 1\"") ==
+                   "--profile-directory=\"Profile 1\" --restore-last-session",
+                "Restore args: Chrome profile argument is preserved before last-session flag");
+            string edgePath = @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe";
+            Assert(ProcessManager.BuildBrowserRestoreArguments("msedge", edgePath, "--app=https://example.com") ==
+                   "--app=https://example.com",
+                "Restore args: Edge app mode does not receive last-session flag");
+            Assert(ProcessManager.BuildBrowserRestoreArguments("chrome", chromePath, "https://example.com") ==
+                   "https://example.com",
+                "Restore args: URL launch does not receive last-session flag");
+            Assert(ProcessManager.BuildBrowserRestoreArguments("chrome", chromePath, "--restore-last-session") ==
+                   "--restore-last-session",
+                "Restore args: existing last-session flag is not duplicated");
+            Assert(ProcessManager.BuildBrowserRestoreArguments("Discord", @"C:\Users\u\AppData\Local\Discord\app-1.0.9000\Discord.exe", "--profile-directory=Default") ==
+                   "--profile-directory=Default",
+                "Restore args: Discord/Electron does not receive Chromium last-session flag");
+            Assert(ProcessManager.BuildBrowserRestoreArguments("chrome", @"C:\Apps\chrome.exe", "--profile-directory=Default") ==
+                   "--profile-directory=Default",
+                "Restore args: chrome process name with non-Chrome path does not receive last-session flag");
 
             // 3. Path-aware rules: Generic runtimes, Squirrel, Store WindowsApps & JetBrains version folders
             SavedAppRule genericNoPath = new SavedAppRule { ProcessName = "javaw", ExecutablePath = null };
