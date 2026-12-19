@@ -12,6 +12,15 @@ namespace PrePlay
             return new string[] { "PrePlay.lnk", "PrePlay - Game Mode.lnk" };
         }
 
+        public static string[] GetLegacyDesktopShortcutNames()
+        {
+            return new string[]
+            {
+                "PrePlay — Game Mode (1-Click).lnk",
+                "PrePlay — Oyun Modu (Tek Tık).lnk"
+            };
+        }
+
         public static string CreateDesktopShortcuts()
         {
             string exePath = Assembly.GetExecutingAssembly().Location;
@@ -28,6 +37,47 @@ namespace PrePlay
             return desktop;
         }
 
+        public static bool IsPrePlayShortcut(string lnkPath)
+        {
+            if (string.IsNullOrWhiteSpace(lnkPath) || !File.Exists(lnkPath))
+                return false;
+
+            Type shellType = Type.GetTypeFromProgID("WScript.Shell");
+            if (shellType == null)
+                return false;
+
+            object shell = null;
+            object shortcut = null;
+            try
+            {
+                shell = Activator.CreateInstance(shellType);
+                shortcut = shellType.InvokeMember(
+                    "CreateShortcut",
+                    BindingFlags.InvokeMethod,
+                    null,
+                    shell,
+                    new object[] { lnkPath });
+                Type scType = shortcut.GetType();
+                object target = scType.InvokeMember("TargetPath", BindingFlags.GetProperty, null, shortcut, null);
+                if (target == null)
+                    return false;
+                string targetName = Path.GetFileName(target.ToString());
+                return string.Equals(targetName, "PrePlay.exe", StringComparison.OrdinalIgnoreCase) ||
+                       string.Equals(targetName, "OyunOncesi.exe", StringComparison.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                return false;
+            }
+            finally
+            {
+                if (shortcut != null && Marshal.IsComObject(shortcut))
+                    Marshal.FinalReleaseComObject(shortcut);
+                if (shell != null && Marshal.IsComObject(shell))
+                    Marshal.FinalReleaseComObject(shell);
+            }
+        }
+
         private static void RemoveLegacyLanguageShortcuts(string desktop)
         {
             string[] legacyNames = new string[]
@@ -36,6 +86,7 @@ namespace PrePlay
                 "PrePlay - Oyun Modu (Tek Tik).lnk",
                 "PrePlay — Oyun Modu (Tek Tık).lnk",
                 "PrePlay - Game Mode (One Click).lnk",
+                "PrePlay — Game Mode (1-Click).lnk",
                 "PrePlay - Oyun Modu.lnk"
             };
             foreach (string name in legacyNames)
@@ -43,7 +94,7 @@ namespace PrePlay
                 try
                 {
                     string path = Path.Combine(desktop, name);
-                    if (File.Exists(path))
+                    if (File.Exists(path) && IsPrePlayShortcut(path))
                         File.Delete(path);
                 }
                 catch { }

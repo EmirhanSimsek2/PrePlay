@@ -554,6 +554,8 @@ class Verifier
             Assert(ShortcutHelper.GetDesktopShortcutNames()[0] == "PrePlay.lnk" &&
                    ShortcutHelper.GetDesktopShortcutNames()[1] == "PrePlay - Game Mode.lnk",
                 "P3-6: Desktop shortcut names are language-independent");
+            Assert(ShortcutHelper.GetLegacyDesktopShortcutNames()[0].Contains("1-Click"),
+                "B-11: English 1-Click legacy shortcut name is included for safe cleanup");
             extLoaded.AutoSteamGameMode = false;
             cfgMgr.SaveConfig(extLoaded);
 
