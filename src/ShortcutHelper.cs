@@ -1,0 +1,59 @@
+using System;
+using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
+
+namespace PrePlay
+{
+    public static class ShortcutHelper
+    {
+        public static string CreateDesktopShortcuts()
+        {
+            string exePath = Assembly.GetExecutingAssembly().Location;
+            string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+            string workDir = Path.GetDirectoryName(exePath);
+
+            string appShortcut = Path.Combine(desktop, Strings.Get("ShortcutAppName"));
+            string toggleShortcut = Path.Combine(desktop, Strings.Get("ShortcutToggleName"));
+
+            CreateShortcut(appShortcut, exePath, "", workDir, Strings.Get("ShortcutAppDesc"));
+            CreateShortcut(toggleShortcut, exePath, "--toggle", workDir, Strings.Get("ShortcutToggleDesc"));
+
+            return desktop;
+        }
+
+        private static void CreateShortcut(string lnkPath, string targetPath, string arguments, string workingDir, string description)
+        {
+            Type shellType = Type.GetTypeFromProgID("WScript.Shell");
+            if (shellType == null)
+                throw new InvalidOperationException(Strings.Get("ErrWScriptUnavailable"));
+
+            object shell = Activator.CreateInstance(shellType);
+            object shortcut = null;
+            try
+            {
+                shortcut = shellType.InvokeMember(
+                    "CreateShortcut",
+                    BindingFlags.InvokeMethod,
+                    null,
+                    shell,
+                    new object[] { lnkPath });
+
+                Type scType = shortcut.GetType();
+                scType.InvokeMember("TargetPath", BindingFlags.SetProperty, null, shortcut, new object[] { targetPath });
+                scType.InvokeMember("Arguments", BindingFlags.SetProperty, null, shortcut, new object[] { arguments });
+                scType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, shortcut, new object[] { workingDir });
+                scType.InvokeMember("Description", BindingFlags.SetProperty, null, shortcut, new object[] { description });
+                scType.InvokeMember("IconLocation", BindingFlags.SetProperty, null, shortcut, new object[] { targetPath + ",0" });
+                scType.InvokeMember("Save", BindingFlags.InvokeMethod, null, shortcut, null);
+            }
+            finally
+            {
+                if (shortcut != null && Marshal.IsComObject(shortcut))
+                    Marshal.FinalReleaseComObject(shortcut);
+                if (shell != null && Marshal.IsComObject(shell))
+                    Marshal.FinalReleaseComObject(shell);
+            }
+        }
+    }
+}
