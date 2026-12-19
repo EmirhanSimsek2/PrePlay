@@ -153,6 +153,10 @@ class Verifier
             bool[] threeProcessVisible = new bool[] { false, true, false };
             Assert(ProcessManager.SelectPrimaryArguments(threeProcessArguments, threeProcessVisible) == "--profile Default",
                 "P1-4: Main visible process argument wins over Chromium helper arguments");
+            Assert(ProcessManager.SanitizeRestoredArguments("--profile Default --token=secret") == "--profile Default",
+                "B-9: Sensitive token arguments are removed before session persistence");
+            Assert(ProcessManager.ExtractProcessArguments(@"C:\Program Files\App\App.exe --hidden") == "--hidden",
+                "B-9: Executable paths containing spaces are split correctly");
 
             // 3. Path-aware rules: Generic runtimes, Squirrel, Store WindowsApps & JetBrains version folders
             SavedAppRule genericNoPath = new SavedAppRule { ProcessName = "javaw", ExecutablePath = null };

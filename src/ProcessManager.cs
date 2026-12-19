@@ -254,6 +254,10 @@ namespace PrePlay
             }
             else
             {
+                int exeEnd = trimmed.IndexOf(".exe", StringComparison.OrdinalIgnoreCase);
+                if (exeEnd >= 0)
+                    return trimmed.Substring(exeEnd + 4).Trim();
+
                 int firstSpace = trimmed.IndexOf(' ');
                 if (firstSpace >= 0)
                     return trimmed.Substring(firstSpace + 1).Trim();
@@ -272,12 +276,37 @@ namespace PrePlay
                     {
                         object commandLine = process["CommandLine"];
                         if (commandLine != null)
-                            return ExtractProcessArguments(commandLine.ToString());
+                            return SanitizeRestoredArguments(ExtractProcessArguments(commandLine.ToString()));
                     }
                 }
             }
             catch { }
             return null;
+        }
+
+        public static string SanitizeRestoredArguments(string arguments)
+        {
+            if (string.IsNullOrWhiteSpace(arguments))
+                return null;
+
+            string[] tokens = Regex.Split(arguments, @"\s+");
+            List<string> safeTokens = new List<string>();
+            foreach (string token in tokens)
+            {
+                if (string.IsNullOrWhiteSpace(token))
+                    continue;
+                string lower = token.ToLowerInvariant();
+                if (lower.Contains("token=") ||
+                    lower.Contains("password=") ||
+                    lower.Contains("secret=") ||
+                    lower.Contains("api_key=") ||
+                    lower.Contains("apikey=") ||
+                    lower.Contains("authorization="))
+                    continue;
+                safeTokens.Add(token);
+            }
+            string result = string.Join(" ", safeTokens.ToArray()).Trim();
+            return string.IsNullOrEmpty(result) ? null : result;
         }
 
         public static Dictionary<int, string> TryGetProcessArgumentsMap()
@@ -301,7 +330,7 @@ namespace PrePlay
 
                         string arguments = ExtractProcessArguments(commandLineValue.ToString());
                         if (!string.IsNullOrEmpty(arguments))
-                            result[pid] = arguments;
+                            result[pid] = SanitizeRestoredArguments(arguments);
                     }
                 }
             }
