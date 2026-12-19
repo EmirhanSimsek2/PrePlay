@@ -21,7 +21,7 @@ namespace PrePlay
         StopGameMode = 2
     }
 
-    public class MainWindow : Window
+    public partial class MainWindow : Window
     {
         private readonly ConfigManager _configManager;
         private readonly ProcessManager _processManager;
@@ -198,24 +198,6 @@ namespace PrePlay
         private Button _shortcutBtn;
         private Button _trayBtn;
 
-        // Theme Brushes
-        private static readonly SolidColorBrush BgWindow = Brush("#0F1117");
-        private static readonly SolidColorBrush BgCard = Brush("#171A23");
-        private static readonly SolidColorBrush BgCardActive = Brush("#10221D");
-        private static readonly SolidColorBrush BgCardWarn = Brush("#2A2111");
-        private static readonly SolidColorBrush BgSurface = Brush("#1D212E");
-        private static readonly SolidColorBrush BgRowHover = Brush("#222738");
-        private static readonly SolidColorBrush BgRowSelected = Brush("#1E223A");
-        private static readonly SolidColorBrush BorderSubtle = Brush("#262C3D");
-        private static readonly SolidColorBrush BorderActive = Brush("#16654E");
-        private static readonly SolidColorBrush BorderWarn = Brush("#92400E");
-        private static readonly SolidColorBrush TextPrimary = Brush("#F1F5F9");
-        private static readonly SolidColorBrush TextSecondary = Brush("#94A3B8");
-        private static readonly SolidColorBrush TextMuted = Brush("#64748B");
-        private static readonly SolidColorBrush AccentIndigo = Brush("#6366F1");
-        private static readonly SolidColorBrush AccentEmerald = Brush("#10B981");
-        private static readonly SolidColorBrush AccentAmber = Brush("#F59E0B");
-
         public MainWindow(ConfigManager configManager, ProcessManager processManager, TrayManager trayManager)
         {
             _configManager = configManager;
@@ -257,8 +239,8 @@ namespace PrePlay
             MinWidth = 700;
             MinHeight = 560;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
-            Background = BgWindow;
-            Foreground = TextPrimary;
+            Background = Theme.BgWindow;
+            Foreground = Theme.TextPrimary;
             FontFamily = new FontFamily("Segoe UI");
             UseLayoutRounding = true;
             SnapsToDevicePixels = true;
@@ -451,10 +433,10 @@ namespace PrePlay
         private void UpdateLanguageButtonStyles()
         {
             bool isTr = Strings.IsTurkish;
-            _langEnBtn.Background = !isTr ? AccentIndigo : Brushes.Transparent;
-            _langEnBtn.Foreground = !isTr ? Brushes.White : TextSecondary;
-            _langTrBtn.Background = isTr ? AccentIndigo : Brushes.Transparent;
-            _langTrBtn.Foreground = isTr ? Brushes.White : TextSecondary;
+            _langEnBtn.Background = !isTr ? Theme.AccentIndigo : Brushes.Transparent;
+            _langEnBtn.Foreground = !isTr ? Brushes.White : Theme.TextSecondary;
+            _langTrBtn.Background = isTr ? Theme.AccentIndigo : Brushes.Transparent;
+            _langTrBtn.Foreground = isTr ? Brushes.White : Theme.TextSecondary;
         }
 
         private void UpdateSystemRamLabel()
@@ -906,13 +888,13 @@ namespace PrePlay
                 Text = Strings.Get("AppTitle"),
                 FontSize = 18,
                 FontWeight = FontWeights.Bold,
-                Foreground = TextPrimary
+                Foreground = Theme.TextPrimary
             };
             _brandTaglineText = new TextBlock
             {
                 Text = Strings.Get("AppTagline"),
                 FontSize = 11.5,
-                Foreground = TextMuted
+                Foreground = Theme.TextMuted
             };
             brandTexts.Children.Add(_brandTitleText);
             brandTexts.Children.Add(_brandTaglineText);
@@ -925,8 +907,8 @@ namespace PrePlay
             // System RAM Pill
             Border ramPill = new Border
             {
-                Background = BgCard,
-                BorderBrush = BorderSubtle,
+                Background = Theme.BgCard,
+                BorderBrush = Theme.BorderSubtle,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(14),
                 Padding = new Thickness(12, 6, 12, 6),
@@ -938,7 +920,7 @@ namespace PrePlay
                 Text = Strings.Get("SysRamUnknown"),
                 FontSize = 12,
                 FontWeight = FontWeights.Medium,
-                Foreground = TextSecondary
+                Foreground = Theme.TextSecondary
             };
             ramPill.Child = _sysRamText;
             headerRight.Children.Add(ramPill);
@@ -946,8 +928,8 @@ namespace PrePlay
             // Language Switcher Pill (EN | TR)
             Border langPill = new Border
             {
-                Background = BgCard,
-                BorderBrush = BorderSubtle,
+                Background = Theme.BgCard,
+                BorderBrush = Theme.BorderSubtle,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(14),
                 Padding = new Thickness(3),
@@ -981,8 +963,8 @@ namespace PrePlay
             // 1. ELEVATION WARNING BANNER
             _adminWarningBanner = new Border
             {
-                Background = BgCardWarn,
-                BorderBrush = BorderWarn,
+                Background = Theme.BgCardWarn,
+                BorderBrush = Theme.BorderWarn,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(9),
                 Padding = new Thickness(12, 8, 12, 8),
@@ -993,7 +975,7 @@ namespace PrePlay
             {
                 Text = Strings.Get("AdminWarning"),
                 FontSize = 11.5,
-                Foreground = AccentAmber,
+                Foreground = Theme.AccentAmber,
                 TextWrapping = TextWrapping.Wrap
             };
             _adminWarningBanner.Child = _adminWarningText;
@@ -1003,8 +985,8 @@ namespace PrePlay
             // 2. HERO CARD
             _heroCard = new Border
             {
-                Background = BgCard,
-                BorderBrush = BorderSubtle,
+                Background = Theme.BgCard,
+                BorderBrush = Theme.BorderSubtle,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(14),
                 Padding = new Thickness(18, 16, 18, 14),
@@ -1023,7 +1005,7 @@ namespace PrePlay
             {
                 Width = 10,
                 Height = 10,
-                Fill = AccentIndigo,
+                Fill = Theme.AccentIndigo,
                 Margin = new Thickness(0, 0, 9, 0),
                 VerticalAlignment = VerticalAlignment.Center
             };
@@ -1032,7 +1014,7 @@ namespace PrePlay
                 Text = Strings.Get("HeroReady"),
                 FontSize = 17,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = TextPrimary
+                Foreground = Theme.TextPrimary
             };
             titleRow.Children.Add(_statusDot);
             titleRow.Children.Add(_heroTitle);
@@ -1041,7 +1023,7 @@ namespace PrePlay
             {
                 Text = Strings.Get("HeroSubReadyEmpty"),
                 FontSize = 12.5,
-                Foreground = TextSecondary,
+                Foreground = Theme.TextSecondary,
                 Margin = new Thickness(19, 4, 0, 0),
                 TextWrapping = TextWrapping.Wrap
             };
@@ -1065,7 +1047,7 @@ namespace PrePlay
             heroStack.Children.Add(new Border
             {
                 Height = 1,
-                Background = BorderSubtle,
+                Background = Theme.BorderSubtle,
                 Margin = new Thickness(0, 13, 0, 11)
             });
 
@@ -1086,7 +1068,7 @@ namespace PrePlay
             _restoreHintText = new TextBlock
             {
                 FontSize = 11.5,
-                Foreground = TextMuted,
+                Foreground = Theme.TextMuted,
                 Margin = new Thickness(52, 3, 0, 0)
             };
             togglePanel.Children.Add(_restoreToggle);
@@ -1171,8 +1153,8 @@ namespace PrePlay
             // 3. FAILED RESTORE RETRY PANEL
             _failedRestorePanel = new Border
             {
-                Background = BgCardWarn,
-                BorderBrush = BorderWarn,
+                Background = Theme.BgCardWarn,
+                BorderBrush = Theme.BorderWarn,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(11),
                 Padding = new Thickness(14, 10, 14, 10),
@@ -1188,7 +1170,7 @@ namespace PrePlay
                 Text = Strings.Get("FailedRestoreTitle"),
                 FontSize = 12.5,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = AccentAmber,
+                Foreground = Theme.AccentAmber,
                 VerticalAlignment = VerticalAlignment.Center
             };
             failedHdr.Children.Add(_failedRestoreTitleText);
@@ -1283,8 +1265,8 @@ namespace PrePlay
 
             Border searchBorder = new Border
             {
-                Background = BgSurface,
-                BorderBrush = BorderSubtle,
+                Background = Theme.BgSurface,
+                BorderBrush = Theme.BorderSubtle,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8),
                 Padding = new Thickness(10, 0, 10, 0),
@@ -1295,7 +1277,7 @@ namespace PrePlay
             _searchPlaceholder = new TextBlock
             {
                 Text = Strings.Get("SearchPlaceholder"),
-                Foreground = TextMuted,
+                Foreground = Theme.TextMuted,
                 FontSize = 12.5,
                 VerticalAlignment = VerticalAlignment.Center,
                 IsHitTestVisible = false
@@ -1304,8 +1286,8 @@ namespace PrePlay
             {
                 Background = Brushes.Transparent,
                 BorderThickness = new Thickness(0),
-                Foreground = TextPrimary,
-                CaretBrush = TextPrimary,
+                Foreground = Theme.TextPrimary,
+                CaretBrush = Theme.TextPrimary,
                 FontSize = 12.5,
                 VerticalContentAlignment = VerticalAlignment.Center
             };
@@ -1388,8 +1370,8 @@ namespace PrePlay
             // 6. OFFLINE SAVED RULES STRIP
             _offlineSavedPanel = new Border
             {
-                Background = BgCard,
-                BorderBrush = BorderSubtle,
+                Background = Theme.BgCard,
+                BorderBrush = Theme.BorderSubtle,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(9),
                 Padding = new Thickness(10, 6, 10, 6),
@@ -1404,8 +1386,8 @@ namespace PrePlay
             // 7. IGNORED (ALWAYS KEPT) APPS STRIP
             _ignoredAppsPanel = new Border
             {
-                Background = BgCard,
-                BorderBrush = BorderSubtle,
+                Background = Theme.BgCard,
+                BorderBrush = Theme.BorderSubtle,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(9),
                 Padding = new Thickness(10, 6, 10, 6),
@@ -1420,8 +1402,8 @@ namespace PrePlay
             // 8. MAIN LIST CONTAINER
             Border listCard = new Border
             {
-                Background = BgCard,
-                BorderBrush = BorderSubtle,
+                Background = Theme.BgCard,
+                BorderBrush = Theme.BorderSubtle,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(12),
                 Padding = new Thickness(6)
@@ -1446,7 +1428,7 @@ namespace PrePlay
             {
                 Text = Strings.Get("FooterDefault"),
                 FontSize = 11.5,
-                Foreground = TextMuted,
+                Foreground = Theme.TextMuted,
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis
             };
@@ -1496,8 +1478,8 @@ namespace PrePlay
         {
             Border card = new Border
             {
-                Background = BgCard,
-                BorderBrush = BorderSubtle,
+                Background = Theme.BgCard,
+                BorderBrush = Theme.BorderSubtle,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(11),
                 Padding = new Thickness(14, 10, 14, 10)
@@ -1507,14 +1489,14 @@ namespace PrePlay
             {
                 Text = label,
                 FontSize = 11.5,
-                Foreground = TextMuted
+                Foreground = Theme.TextMuted
             };
             valueBlock = new TextBlock
             {
                 Text = value,
                 FontSize = 18,
                 FontWeight = FontWeights.Bold,
-                Foreground = TextPrimary,
+                Foreground = Theme.TextPrimary,
                 Margin = new Thickness(0, 2, 0, 0)
             };
             stack.Children.Add(labelBlock);
@@ -1759,9 +1741,9 @@ namespace PrePlay
 
             if (_session.IsActive)
             {
-                _heroCard.Background = BgCardActive;
-                _heroCard.BorderBrush = BorderActive;
-                _statusDot.Fill = AccentEmerald;
+                _heroCard.Background = Theme.BgCardActive;
+                _heroCard.BorderBrush = Theme.BorderActive;
+                _statusDot.Fill = Theme.AccentEmerald;
                 if (_session.AutoActivatedBySteam)
                 {
                     _heroTitle.Text = !string.IsNullOrWhiteSpace(_session.SteamGameName)
@@ -1801,25 +1783,25 @@ namespace PrePlay
                 }
 
                 _mainActionButton.Content = _isBusy ? Strings.Get("BtnProcessing") : Strings.Get("BtnStop");
-                _mainActionButton.Background = AccentEmerald;
+                _mainActionButton.Background = Theme.AccentEmerald;
 
                 _metricRamLabel.Text = Strings.Get("MetricRamActive");
                 _metricRamValue.Text = ConfigManager.FormatBytes(_session.TotalFreedBytes);
-                _metricRamValue.Foreground = AccentEmerald;
-                _metricRamCard.BorderBrush = BorderActive;
+                _metricRamValue.Foreground = Theme.AccentEmerald;
+                _metricRamCard.BorderBrush = Theme.BorderActive;
                 _metricRamCard.ToolTip = _session.SystemMemoryGainBytes > 0
                     ? Strings.Format("MetricRamTipSystemGain", ConfigManager.FormatBytes(_session.SystemMemoryGainBytes))
                     : Strings.Get("MetricRamTipActive");
 
                 _metricCpuLabel.Text = Strings.Get("MetricCpuActive");
                 _metricCpuValue.Text = FormatPercent(_session.TotalFreedCpuPercent);
-                _metricCpuValue.Foreground = AccentEmerald;
-                _metricCpuCard.BorderBrush = BorderActive;
+                _metricCpuValue.Foreground = Theme.AccentEmerald;
+                _metricCpuCard.BorderBrush = Theme.BorderActive;
 
                 _metricAppsLabel.Text = Strings.Get("MetricAppsActive");
                 _metricAppsValue.Text = Strings.Format("MetricAppsValue", closedAppCount, _session.TotalProcessesClosed);
-                _metricAppsValue.Foreground = TextPrimary;
-                _metricAppsCard.BorderBrush = BorderActive;
+                _metricAppsValue.Foreground = Theme.TextPrimary;
+                _metricAppsCard.BorderBrush = Theme.BorderActive;
 
                 _activeTabsPanel.Visibility = Visibility.Visible;
                 _toolbarGrid.Visibility = _showRunningWhileActive ? Visibility.Visible : Visibility.Collapsed;
@@ -1827,9 +1809,9 @@ namespace PrePlay
             }
             else
             {
-                _heroCard.Background = BgCard;
-                _heroCard.BorderBrush = BorderSubtle;
-                _statusDot.Fill = AccentIndigo;
+                _heroCard.Background = Theme.BgCard;
+                _heroCard.BorderBrush = Theme.BorderSubtle;
+                _statusDot.Fill = Theme.AccentIndigo;
                 _heroTitle.Text = Strings.Get("HeroReady");
 
                 List<RunningAppGroup> selectedRunning = _runningApps.Where(a => a.IsSelected).ToList();
@@ -1852,23 +1834,23 @@ namespace PrePlay
                 }
 
                 _mainActionButton.Content = _isBusy ? Strings.Get("BtnStarting") : Strings.Get("BtnStart");
-                _mainActionButton.Background = AccentIndigo;
+                _mainActionButton.Background = Theme.AccentIndigo;
 
                 _metricRamLabel.Text = Strings.Get("MetricRamReady");
                 _metricRamValue.Text = ConfigManager.FormatBytes(estMem);
-                _metricRamValue.Foreground = estMem > 0 ? AccentIndigo : TextPrimary;
-                _metricRamCard.BorderBrush = BorderSubtle;
+                _metricRamValue.Foreground = estMem > 0 ? Theme.AccentIndigo : Theme.TextPrimary;
+                _metricRamCard.BorderBrush = Theme.BorderSubtle;
                 _metricRamCard.ToolTip = Strings.Get("MetricRamTipReady");
 
                 _metricCpuLabel.Text = Strings.Get("MetricCpuReady");
                 _metricCpuValue.Text = FormatPercent(estCpu);
-                _metricCpuValue.Foreground = TextPrimary;
-                _metricCpuCard.BorderBrush = BorderSubtle;
+                _metricCpuValue.Foreground = Theme.TextPrimary;
+                _metricCpuCard.BorderBrush = Theme.BorderSubtle;
 
                 _metricAppsLabel.Text = Strings.Get("MetricAppsReady");
                 _metricAppsValue.Text = Strings.Format("MetricAppsValue", selectedRunning.Count, estProcs);
-                _metricAppsValue.Foreground = TextPrimary;
-                _metricAppsCard.BorderBrush = BorderSubtle;
+                _metricAppsValue.Foreground = Theme.TextPrimary;
+                _metricAppsCard.BorderBrush = Theme.BorderSubtle;
 
                 _activeTabsPanel.Visibility = Visibility.Collapsed;
                 _toolbarGrid.Visibility = Visibility.Visible;
@@ -1885,23 +1867,23 @@ namespace PrePlay
         {
             if (!_showRunningWhileActive)
             {
-                _tabSummaryBtn.Background = AccentEmerald;
+                _tabSummaryBtn.Background = Theme.AccentEmerald;
                 _tabSummaryBtn.Foreground = Brushes.White;
-                _tabSummaryBtn.BorderBrush = AccentEmerald;
+                _tabSummaryBtn.BorderBrush = Theme.AccentEmerald;
 
-                _tabRunningBtn.Background = BgSurface;
-                _tabRunningBtn.Foreground = TextSecondary;
-                _tabRunningBtn.BorderBrush = BorderSubtle;
+                _tabRunningBtn.Background = Theme.BgSurface;
+                _tabRunningBtn.Foreground = Theme.TextSecondary;
+                _tabRunningBtn.BorderBrush = Theme.BorderSubtle;
             }
             else
             {
-                _tabRunningBtn.Background = AccentIndigo;
+                _tabRunningBtn.Background = Theme.AccentIndigo;
                 _tabRunningBtn.Foreground = Brushes.White;
-                _tabRunningBtn.BorderBrush = AccentIndigo;
+                _tabRunningBtn.BorderBrush = Theme.AccentIndigo;
 
-                _tabSummaryBtn.Background = BgSurface;
-                _tabSummaryBtn.Foreground = TextSecondary;
-                _tabSummaryBtn.BorderBrush = BorderSubtle;
+                _tabSummaryBtn.Background = Theme.BgSurface;
+                _tabSummaryBtn.Foreground = Theme.TextSecondary;
+                _tabSummaryBtn.BorderBrush = Theme.BorderSubtle;
             }
         }
 
@@ -1940,7 +1922,7 @@ namespace PrePlay
             {
                 Text = Strings.Get("OfflineSavedLabel"),
                 FontSize = 11.5,
-                Foreground = TextMuted,
+                Foreground = Theme.TextMuted,
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 2, 8, 2)
             });
@@ -1950,8 +1932,8 @@ namespace PrePlay
                 SavedAppRule capturedRule = rule;
                 Border chip = new Border
                 {
-                    Background = BgSurface,
-                    BorderBrush = BorderSubtle,
+                    Background = Theme.BgSurface,
+                    BorderBrush = Theme.BorderSubtle,
                     BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(10),
                     Padding = new Thickness(8, 2, 6, 2),
@@ -1963,7 +1945,7 @@ namespace PrePlay
                 {
                     Text = !string.IsNullOrEmpty(capturedRule.DisplayName) ? capturedRule.DisplayName : capturedRule.ProcessName,
                     FontSize = 11,
-                    Foreground = TextSecondary,
+                    Foreground = Theme.TextSecondary,
                     VerticalAlignment = VerticalAlignment.Center
                 });
                 Button removeBtn = new Button
@@ -1971,7 +1953,7 @@ namespace PrePlay
                     Content = "×",
                     Background = Brushes.Transparent,
                     BorderThickness = new Thickness(0),
-                    Foreground = TextMuted,
+                    Foreground = Theme.TextMuted,
                     FontSize = 12,
                     FontWeight = FontWeights.Bold,
                     Margin = new Thickness(5, -1, 0, 0),
@@ -2023,7 +2005,7 @@ namespace PrePlay
             {
                 Text = Strings.Get("IgnoredStripLabel"),
                 FontSize = 11.5,
-                Foreground = TextMuted,
+                Foreground = Theme.TextMuted,
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 2, 8, 2)
             });
@@ -2033,8 +2015,8 @@ namespace PrePlay
                 SavedAppRule capturedRule = rule;
                 Border chip = new Border
                 {
-                    Background = BgSurface,
-                    BorderBrush = BorderSubtle,
+                    Background = Theme.BgSurface,
+                    BorderBrush = Theme.BorderSubtle,
                     BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(10),
                     Padding = new Thickness(8, 2, 6, 2),
@@ -2046,7 +2028,7 @@ namespace PrePlay
                 {
                     Text = !string.IsNullOrEmpty(capturedRule.DisplayName) ? capturedRule.DisplayName : capturedRule.ProcessName,
                     FontSize = 11,
-                    Foreground = TextMuted,
+                    Foreground = Theme.TextMuted,
                     VerticalAlignment = VerticalAlignment.Center
                 });
                 Button removeBtn = new Button
@@ -2054,7 +2036,7 @@ namespace PrePlay
                     Content = "×",
                     Background = Brushes.Transparent,
                     BorderThickness = new Thickness(0),
-                    Foreground = TextMuted,
+                    Foreground = Theme.TextMuted,
                     FontSize = 12,
                     FontWeight = FontWeights.Bold,
                     Margin = new Thickness(5, -1, 0, 0),
@@ -2137,7 +2119,7 @@ namespace PrePlay
                 _listPanel.Children.Add(new TextBlock
                 {
                     Text = Strings.Get("EmptySummary"),
-                    Foreground = TextMuted,
+                    Foreground = Theme.TextMuted,
                     FontSize = 13,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     Margin = new Thickness(0, 48, 0, 0)
@@ -2150,8 +2132,8 @@ namespace PrePlay
                 ClosedAppRecord captured = rec;
                 Border row = new Border
                 {
-                    Background = captured.SkippedForSafety ? BgCardWarn : BgSurface,
-                    BorderBrush = captured.SkippedForSafety ? BorderWarn : BorderSubtle,
+                    Background = captured.SkippedForSafety ? Theme.BgCardWarn : Theme.BgSurface,
+                    BorderBrush = captured.SkippedForSafety ? Theme.BorderWarn : Theme.BorderSubtle,
                     BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(9),
                     Padding = new Thickness(12, 9, 12, 9),
@@ -2182,7 +2164,7 @@ namespace PrePlay
                     Text = captured.DisplayName,
                     FontSize = 13,
                     FontWeight = FontWeights.SemiBold,
-                    Foreground = TextPrimary,
+                    Foreground = Theme.TextPrimary,
                     TextTrimming = TextTrimming.CharacterEllipsis
                 });
 
@@ -2198,7 +2180,7 @@ namespace PrePlay
                 {
                     Text = sub,
                     FontSize = 11,
-                    Foreground = string.IsNullOrEmpty(captured.ErrorMessage) ? TextMuted : AccentAmber,
+                    Foreground = string.IsNullOrEmpty(captured.ErrorMessage) ? Theme.TextMuted : Theme.AccentAmber,
                     TextTrimming = TextTrimming.CharacterEllipsis,
                     ToolTip = sub
                 });
@@ -2209,7 +2191,7 @@ namespace PrePlay
                 {
                     Text = captured.SkippedForSafety ? "--" : ("CPU " + FormatPercent(captured.FreedCpuPercent)),
                     FontSize = 12,
-                    Foreground = TextSecondary,
+                    Foreground = Theme.TextSecondary,
                     VerticalAlignment = VerticalAlignment.Center,
                     HorizontalAlignment = HorizontalAlignment.Right,
                     Margin = new Thickness(0, 0, 10, 0)
@@ -2222,7 +2204,7 @@ namespace PrePlay
                     Text = captured.SkippedForSafety ? "--" : ConfigManager.FormatBytes(captured.FreedMemoryBytes),
                     FontSize = 13,
                     FontWeight = FontWeights.SemiBold,
-                    Foreground = captured.SkippedForSafety ? AccentAmber : AccentEmerald,
+                    Foreground = captured.SkippedForSafety ? Theme.AccentAmber : Theme.AccentEmerald,
                     VerticalAlignment = VerticalAlignment.Center,
                     HorizontalAlignment = HorizontalAlignment.Right,
                     Margin = new Thickness(0, 0, 14, 0)
@@ -2235,8 +2217,8 @@ namespace PrePlay
                     StackPanel skipActions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
                     Border skipBadge = new Border
                     {
-                        Background = BgCardWarn,
-                        BorderBrush = BorderWarn,
+                        Background = Theme.BgCardWarn,
+                        BorderBrush = Theme.BorderWarn,
                         BorderThickness = new Thickness(1),
                         CornerRadius = new CornerRadius(7),
                         Padding = new Thickness(9, 5, 9, 5),
@@ -2249,7 +2231,7 @@ namespace PrePlay
                         Text = Strings.Get("BadgeProtected"),
                         FontSize = 11.5,
                         FontWeight = FontWeights.SemiBold,
-                        Foreground = AccentAmber
+                        Foreground = Theme.AccentAmber
                     };
 
                     Button forceBtn = new Button
@@ -2285,8 +2267,8 @@ namespace PrePlay
                 {
                     Border badge = new Border
                     {
-                        Background = BgCardActive,
-                        BorderBrush = BorderActive,
+                        Background = Theme.BgCardActive,
+                        BorderBrush = Theme.BorderActive,
                         BorderThickness = new Thickness(1),
                         CornerRadius = new CornerRadius(7),
                         Padding = new Thickness(10, 5, 10, 5),
@@ -2297,7 +2279,7 @@ namespace PrePlay
                         Text = Strings.Get("BadgeRestored"),
                         FontSize = 11.5,
                         FontWeight = FontWeights.SemiBold,
-                        Foreground = AccentEmerald
+                        Foreground = Theme.AccentEmerald
                     };
                     Grid.SetColumn(badge, 4);
                     g.Children.Add(badge);
@@ -2405,7 +2387,7 @@ namespace PrePlay
                     Text = string.IsNullOrEmpty(query)
                         ? Strings.Get("EmptyRunning")
                         : Strings.Get("EmptySearch"),
-                    Foreground = TextMuted,
+                    Foreground = Theme.TextMuted,
                     FontSize = 13,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     Margin = new Thickness(0, 48, 0, 0)
@@ -2431,14 +2413,14 @@ namespace PrePlay
                         vis.CurrentApp = app;
                         vis.CheckBox.IsChecked = app.IsSelected;
                         if (!vis.RowBorder.IsMouseOver || app.IsSelected)
-                            vis.RowBorder.Background = app.IsSelected ? BgRowSelected : Brushes.Transparent;
-                        vis.RowBorder.BorderBrush = app.IsSelected ? AccentIndigo : Brushes.Transparent;
+                            vis.RowBorder.Background = app.IsSelected ? Theme.BgRowSelected : Brushes.Transparent;
+                        vis.RowBorder.BorderBrush = app.IsSelected ? Theme.AccentIndigo : Brushes.Transparent;
 
                         vis.DetailText.Text = FormatAppDetail(app);
                         vis.CpuText.Text = FormatPercent(app.CpuPercent);
-                        vis.CpuText.Foreground = app.CpuPercent >= 5.0 ? AccentAmber : TextSecondary;
+                        vis.CpuText.Foreground = app.CpuPercent >= 5.0 ? Theme.AccentAmber : Theme.TextSecondary;
                         vis.RamText.Text = ConfigManager.FormatBytes(app.MemoryBytes);
-                        vis.RamText.Foreground = app.MemoryBytes >= 300L * 1024 * 1024 ? AccentAmber : TextPrimary;
+                        vis.RamText.Foreground = app.MemoryBytes >= 300L * 1024 * 1024 ? Theme.AccentAmber : Theme.TextPrimary;
                     }
                 }
                 if (sameKeySet && !sameOrder)
@@ -2483,8 +2465,8 @@ namespace PrePlay
 
             Border row = new Border
             {
-                Background = app.IsSelected ? BgRowSelected : Brushes.Transparent,
-                BorderBrush = app.IsSelected ? AccentIndigo : Brushes.Transparent,
+                Background = app.IsSelected ? Theme.BgRowSelected : Brushes.Transparent,
+                BorderBrush = app.IsSelected ? Theme.AccentIndigo : Brushes.Transparent,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(9),
                 Padding = new Thickness(10, 8, 12, 8),
@@ -2496,11 +2478,11 @@ namespace PrePlay
 
             row.MouseEnter += delegate
             {
-                if (!vis.CurrentApp.IsSelected) row.Background = BgRowHover;
+                if (!vis.CurrentApp.IsSelected) row.Background = Theme.BgRowHover;
             };
             row.MouseLeave += delegate
             {
-                row.Background = vis.CurrentApp.IsSelected ? BgRowSelected : Brushes.Transparent;
+                row.Background = vis.CurrentApp.IsSelected ? Theme.BgRowSelected : Brushes.Transparent;
             };
 
             Grid g = new Grid();
@@ -2561,8 +2543,8 @@ namespace PrePlay
                 _lastClickedRowKey = current.GroupKey;
                 SaveSelectedRules();
                 cb.IsChecked = nowSelected;
-                row.Background = nowSelected ? BgRowSelected : BgRowHover;
-                row.BorderBrush = nowSelected ? AccentIndigo : Brushes.Transparent;
+                row.Background = nowSelected ? Theme.BgRowSelected : Theme.BgRowHover;
+                row.BorderBrush = nowSelected ? Theme.AccentIndigo : Brushes.Transparent;
                 UpdateHeroAndMetrics();
                 UpdateOfflineSavedStrip();
             };
@@ -2633,7 +2615,7 @@ namespace PrePlay
                 Text = app.DisplayName,
                 FontSize = 13,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = TextPrimary,
+                Foreground = Theme.TextPrimary,
                 TextTrimming = TextTrimming.CharacterEllipsis
             });
 
@@ -2641,7 +2623,7 @@ namespace PrePlay
             {
                 Border sugPill = new Border
                 {
-                    Background = Brush("#252945"),
+                    Background = Theme.FromHex("#252945"),
                     CornerRadius = new CornerRadius(5),
                     Padding = new Thickness(6, 1, 6, 1),
                     Margin = new Thickness(8, 0, 0, 0),
@@ -2652,7 +2634,7 @@ namespace PrePlay
                     Text = Strings.Get("BadgeSuggested"),
                     FontSize = 10,
                     FontWeight = FontWeights.Medium,
-                    Foreground = Brush("#A5B4FC")
+                    Foreground = Theme.FromHex("#A5B4FC")
                 };
                 nameLine.Children.Add(sugPill);
             }
@@ -2660,7 +2642,7 @@ namespace PrePlay
             {
                 Border lnchPill = new Border
                 {
-                    Background = BgCardActive,
+                    Background = Theme.BgCardActive,
                     CornerRadius = new CornerRadius(5),
                     Padding = new Thickness(6, 1, 6, 1),
                     Margin = new Thickness(8, 0, 0, 0),
@@ -2672,7 +2654,7 @@ namespace PrePlay
                     Text = Strings.Get("BadgeLauncher"),
                     FontSize = 10,
                     FontWeight = FontWeights.Medium,
-                    Foreground = AccentEmerald
+                    Foreground = Theme.AccentEmerald
                 };
                 nameLine.Children.Add(lnchPill);
             }
@@ -2680,7 +2662,7 @@ namespace PrePlay
             {
                 Border edPill = new Border
                 {
-                    Background = BgCardWarn,
+                    Background = Theme.BgCardWarn,
                     CornerRadius = new CornerRadius(5),
                     Padding = new Thickness(6, 1, 6, 1),
                     Margin = new Thickness(8, 0, 0, 0),
@@ -2692,7 +2674,7 @@ namespace PrePlay
                     Text = Strings.Get("BadgeEditor"),
                     FontSize = 10,
                     FontWeight = FontWeights.Medium,
-                    Foreground = AccentAmber
+                    Foreground = Theme.AccentAmber
                 };
                 nameLine.Children.Add(edPill);
             }
@@ -2701,7 +2683,7 @@ namespace PrePlay
             {
                 Text = FormatAppDetail(app),
                 FontSize = 11,
-                Foreground = TextMuted,
+                Foreground = Theme.TextMuted,
                 TextTrimming = TextTrimming.CharacterEllipsis
             };
             vis.DetailText = detailText;
@@ -2715,7 +2697,7 @@ namespace PrePlay
             {
                 Text = FormatPercent(app.CpuPercent),
                 FontSize = 12,
-                Foreground = app.CpuPercent >= 5.0 ? AccentAmber : TextSecondary,
+                Foreground = app.CpuPercent >= 5.0 ? Theme.AccentAmber : Theme.TextSecondary,
                 VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Right,
                 Margin = new Thickness(0, 0, 12, 0),
@@ -2730,7 +2712,7 @@ namespace PrePlay
                 Text = ConfigManager.FormatBytes(app.MemoryBytes),
                 FontSize = 13,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = app.MemoryBytes >= 300L * 1024 * 1024 ? AccentAmber : TextPrimary,
+                Foreground = app.MemoryBytes >= 300L * 1024 * 1024 ? Theme.AccentAmber : Theme.TextPrimary,
                 VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Right,
                 ToolTip = Strings.Get("RamTip")
@@ -3084,13 +3066,13 @@ namespace PrePlay
                     Text = captured.DisplayName ?? captured.ProcessName,
                     FontSize = 12.5,
                     FontWeight = FontWeights.SemiBold,
-                    Foreground = TextPrimary
+                    Foreground = Theme.TextPrimary
                 });
                 info.Children.Add(new TextBlock
                 {
                     Text = !string.IsNullOrEmpty(captured.ErrorMessage) ? captured.ErrorMessage : Strings.Get("FailedRestoreGeneric"),
                     FontSize = 11,
-                    Foreground = TextSecondary,
+                    Foreground = Theme.TextSecondary,
                     TextTrimming = TextTrimming.CharacterEllipsis
                 });
                 row.Children.Add(info);
@@ -3512,11 +3494,5 @@ namespace PrePlay
             _footerStatusText.ToolTip = text;
         }
 
-        private static SolidColorBrush Brush(string hex)
-        {
-            SolidColorBrush b = (SolidColorBrush)(new BrushConverter().ConvertFrom(hex));
-            b.Freeze();
-            return b;
-        }
     }
 }
