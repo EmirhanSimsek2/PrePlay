@@ -122,7 +122,7 @@ class Verifier
             Assert(ProcessManager.IsLaunchCritical("epiclauncher", @"C:\Epic Games\Fortnite\Fortnite.exe"), "P2-6: Epic Games library marked launch-critical");
             Assert(ProcessManager.IsLaunchCritical("riotgame", @"D:\Riot Games\League of Legends\League.exe"), "P2-6: Riot Games library marked launch-critical");
             Assert(pm.IsProtected("EAAntiCheat.GameServiceLauncher", @"C:\Program Files\EA\EA AntiCheat\EAAntiCheat.GameServiceLauncher.exe"), "P2-6: EA AntiCheat protected");
-            Assert(pm.IsProtected("EAAntiCheat.GameServiceLauncher", @"C:\Program Files\EA\EA AntiCheat\EAAntiCheat.GameServiceLauncher.exe"), "B-8: EA AntiCheat real process name protected");
+            Assert(pm.IsProtected("EAAntiCheat.GameServiceLauncher", null), "B-8: EA AntiCheat real process name protected independently of path");
             Assert(!pm.IsProtected("Notepad", @"C:\Program Files\WindowsApps\Microsoft.WindowsNotepad_11.2405.13.0_x64__8wekyb3d8bbwe\Notepad\Notepad.exe"), "Store Notepad allowed as user app");
             Assert(!pm.IsProtected("CalculatorApp", @"C:\Program Files\WindowsApps\Microsoft.WindowsCalculator_11.2405.2.0_x64__8wekyb3d8bbwe\CalculatorApp.exe"), "Store Calculator allowed as user app");
 
@@ -145,6 +145,8 @@ class Verifier
             ClosedAppRecord skippedEditor = ProcessManager.CreateSteamSkippedEditorRecord("code", @"C:\Apps\Microsoft VS Code\Code.exe", null);
             Assert(skippedEditor.SkippedForSafety && skippedEditor.ProcessCount == 0 && !string.IsNullOrEmpty(skippedEditor.ErrorMessage),
                 "B-3: Steam-skipped editor becomes a protected summary record");
+            Assert(skippedEditor.DisplayName == "Code",
+                "B-3: Steam-skipped editor displays a friendly process name");
             Assert(ProcessManager.ExtractProcessArguments("\"C:\\Program Files\\App\\app.exe\" --minimized --profile test") == "--minimized --profile test",
                 "P1-4: Quoted executable command line extracts only original arguments");
             Assert(ProcessManager.ExtractProcessArguments(@"C:\Apps\app.exe --hidden") == "--hidden",
@@ -155,6 +157,8 @@ class Verifier
                 "P1-4: Main visible process argument wins over Chromium helper arguments");
             Assert(ProcessManager.SanitizeRestoredArguments("--profile Default --token=secret") == "--profile Default",
                 "B-9: Sensitive token arguments are removed before session persistence");
+            Assert(ProcessManager.SanitizeRestoredArguments("--profile Default --token secret --password hunter2") == "--profile Default",
+                "B-9: Sensitive token arguments in separate-value form are removed");
             Assert(ProcessManager.ExtractProcessArguments(@"C:\Program Files\App\App.exe --hidden") == "--hidden",
                 "B-9: Executable paths containing spaces are split correctly");
 

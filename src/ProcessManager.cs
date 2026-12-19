@@ -58,7 +58,7 @@ namespace PrePlay
             "vgtray", "vgc", "faceitclient", "faceitservice", "faceit",
             "riotclientservices", "riotclientux", "riotclientuxrender", "riotclientcrashhandler",
             "easyanticheat", "easyanticheat_eos", "beservice", "bedaisy", "pba", "pnkbstra", "pnkbstrb",
-            "eaanticheatgamelauncher", "eaanticheat.gameservice",
+            "eaanticheat.gameservice",
             "eaanticheat.gameservicelauncher",
             "gamemon", "gamemon64", "xcoronahost", "sguard64", "sguard", "ace-tray",
 
@@ -226,7 +226,7 @@ namespace PrePlay
 
         public static ClosedAppRecord CreateSteamSkippedEditorRecord(string processName, string exePath, string appUserModelId)
         {
-            string displayName = processName;
+            string displayName = MakeFriendlyName(processName);
             return new ClosedAppRecord
             {
                 GroupKey = ComputeGroupKey(processName, exePath),
@@ -291,8 +291,9 @@ namespace PrePlay
 
             string[] tokens = Regex.Split(arguments, @"\s+");
             List<string> safeTokens = new List<string>();
-            foreach (string token in tokens)
+            for (int i = 0; i < tokens.Length; i++)
             {
+                string token = tokens[i];
                 if (string.IsNullOrWhiteSpace(token))
                     continue;
                 string lower = token.ToLowerInvariant();
@@ -303,6 +304,16 @@ namespace PrePlay
                     lower.Contains("apikey=") ||
                     lower.Contains("authorization="))
                     continue;
+                if (lower == "--token" ||
+                    lower == "--password" ||
+                    lower == "--secret" ||
+                    lower == "--api-key" ||
+                    lower == "--apikey" ||
+                    lower == "--authorization")
+                {
+                    i++;
+                    continue;
+                }
                 safeTokens.Add(token);
             }
             string result = string.Join(" ", safeTokens.ToArray()).Trim();
@@ -1545,7 +1556,7 @@ namespace PrePlay
             return display;
         }
 
-        private static string MakeFriendlyName(string processName)
+        public static string MakeFriendlyName(string processName)
         {
             if (string.IsNullOrEmpty(processName)) return "App";
             if (processName.Length == 1) return processName.ToUpperInvariant();
