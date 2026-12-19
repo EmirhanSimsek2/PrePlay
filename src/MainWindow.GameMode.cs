@@ -91,15 +91,8 @@ namespace PrePlay
                 {
                     if (!t.IsFaulted && t.Result != null)
                     {
-                        foreach (ClosedAppRecord rec in t.Result.ClosedApps)
-                        {
-                            _session.ClosedApps.Add(rec);
-                            _session.TotalFreedBytes += rec.FreedMemoryBytes;
-                            _session.TotalFreedCpuPercent = Math.Min(100.0, _session.TotalFreedCpuPercent + rec.FreedCpuPercent);
-                            _session.TotalProcessesClosed += rec.ProcessCount;
-                        }
-                        if (t.Result.SystemMemoryGainBytes > 0)
-                            _session.SystemMemoryGainBytes += t.Result.SystemMemoryGainBytes;
+                        SessionMerger.MergeClosedApps(
+                            _session, t.Result.ClosedApps, t.Result.SystemMemoryGainBytes);
 
                         SaveSessionWithFeedback();
 
@@ -152,12 +145,8 @@ namespace PrePlay
                         if (closed != null && closed.ProcessCount > 0)
                         {
                             _session.ClosedApps.Remove(skippedRecord);
-                            _session.ClosedApps.Add(closed);
-                            _session.TotalFreedBytes += closed.FreedMemoryBytes;
-                            _session.TotalFreedCpuPercent = Math.Min(100.0, _session.TotalFreedCpuPercent + closed.FreedCpuPercent);
-                            _session.TotalProcessesClosed += closed.ProcessCount;
-                            if (t.Result.SystemMemoryGainBytes > 0)
-                                _session.SystemMemoryGainBytes += t.Result.SystemMemoryGainBytes;
+                            SessionMerger.MergeClosedApps(
+                                _session, new ClosedAppRecord[] { closed }, t.Result.SystemMemoryGainBytes);
                             SaveSessionWithFeedback();
                             SetFooterStatus(Strings.Format("StatusForceClosed",
                                 closed.DisplayName, ConfigManager.FormatBytes(closed.FreedMemoryBytes)));

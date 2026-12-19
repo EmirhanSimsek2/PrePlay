@@ -538,6 +538,29 @@ class Verifier
                 "GameModeMessages: partial restore failure message preserved");
             Strings.CurrentLanguage = previousLanguage;
 
+            GameModeSession mergeSession = new GameModeSession
+            {
+                TotalFreedBytes = 100,
+                TotalFreedCpuPercent = 90,
+                TotalProcessesClosed = 2,
+                SystemMemoryGainBytes = 50
+            };
+            ClosedAppRecord mergedRecord = new ClosedAppRecord
+            {
+                ProcessCount = 3,
+                FreedMemoryBytes = 200,
+                FreedCpuPercent = 15
+            };
+            SessionMerger.MergeClosedApps(mergeSession, new ClosedAppRecord[] { mergedRecord }, 25);
+            Assert(mergeSession.ClosedApps.Count == 1 &&
+                   mergeSession.ClosedApps[0] == mergedRecord &&
+                   mergeSession.TotalFreedBytes == 300 &&
+                   mergeSession.TotalProcessesClosed == 5 &&
+                   mergeSession.SystemMemoryGainBytes == 75,
+                "SessionMerger: new records and session totals merged");
+            Assert(mergeSession.TotalFreedCpuPercent == 100,
+                "SessionMerger: total CPU percent capped at 100");
+
             GameModeSession retainedSession = new GameModeSession { IsActive = false };
             retainedSession.ClosedApps.Add(new ClosedAppRecord { ProcessName = "notepad", ProcessCount = 1, ExecutablePath = @"C:\Windows\notepad.exe" });
             retainedSession.ClosedApps.Add(new ClosedAppRecord { ProcessName = "protected", ProcessCount = 0, SkippedForSafety = true });
