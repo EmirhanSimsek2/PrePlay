@@ -38,7 +38,7 @@
       "PowerShell(*install.ps1*)"
     ],
     "deny": [
-      "Read(./docs/KOMUTLAR.md)",
+    
       "Bash(*PrePlay.exe*)",
       "PowerShell(*PrePlay.exe*)",
       "Bash(taskkill*)",
