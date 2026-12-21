@@ -4,3 +4,8 @@ out/
 *.bak
 *.corrupt-*
 
+
+# Local agent workflow files (not published)
+docs/handoff/
+docs/KOMUTLAR.md
+.claude/settings.local.json

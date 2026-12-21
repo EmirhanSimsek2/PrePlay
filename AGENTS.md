@@ -1,0 +1,51 @@
+# AGENTS.md — PrePlay
+
+Shared rules for every agent in this repo, whichever tool it is. Tool files (`CLAUDE.md`, etc.) only load this file
+and add tool mechanics; they never define roles or rules.
+
+PrePlay is a portable Windows tray utility (C#, .NET Framework 4.x, built with the in-box `csc.exe`, no NuGet/SDK)
+that closes chosen background apps before gaming and restores them afterwards. This repo is **public**.
+
+## Communication
+- Reply to the user in **Turkish**. Code, comments, commits, README and technical docs in **English**.
+- Stay strictly in task scope; do not touch unrelated files. If unclear, ask — do not guess.
+
+## Commands
+- Build: `powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1` → `out\PrePlay.exe`
+- Tests (also builds): `powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\run_tests.ps1`
+  Uses temp folders, dummy processes and a test-only registry key; it never touches the user's real apps.
+- Before finishing: the test command above must pass. CI runs the same script on every push (`.github/workflows/ci.yml`).
+
+## Hard rules
+- Never run `out\PrePlay.exe` (or `--toggle`) yourself: Game Mode closes the user's real apps. The user tests the UI.
+- Never run `install.ps1` / `uninstall.ps1` or kill processes (`taskkill`, `Stop-Process`) unless the user asks.
+- Never `git push` unless the user asks in this conversation. Never add external packages or SDKs.
+- Never delete or weaken existing tests; new behaviour gets a check in `tests/VerifySuite.cs`.
+- Keep the safety invariants in `docs/DESIGN-NOTES.md` (K1–K5, O1–O9). Name the label in commits/reports when relevant.
+- Large files: `src/ProcessManager.cs` (~1600 lines), `src/MainWindow.*.cs`. Search for the symbol first, then read
+  only that range.
+- UI strings live in `src/Strings.cs` (EN + TR); add both languages.
+
+## Status
+- `docs/DESIGN-NOTES.md` holds the invariants. History: `git log`.
+- `docs/KOMUTLAR.md` is a user-only guide (Turkish): never read, search or load it; it adds nothing for agents.
+
+## Handoff protocol (plan → implement → review)
+Roles belong to the task, not to a tool: any agent may plan, implement or review. The user's command decides the
+role. Agents do not share chat history; these two files are the only channel.
+
+| User says | Role | Read | Write |
+| :--- | :--- | :--- | :--- |
+| "görev yaz: …" / "plan the task: …" | Planner | `docs/DESIGN-NOTES.md` if needed | `docs/handoff/TASK.md` (no code) |
+| "görevi uygula" / "run the task" | Implementer | `docs/handoff/TASK.md` | code + `docs/handoff/REPORT.md` |
+| "raporu incele" / "review the report" | Reviewer | `REPORT.md` + its changes (`git diff` if uncommitted, else `git show <Commit>` from REPORT) | verdict in chat; fixes only if asked |
+
+- `docs/handoff/` and `docs/KOMUTLAR.md` are git-ignored (public repo): they stay local, so never `git add -f` them.
+- Overwrite `TASK.md` / `REPORT.md` for each task; never create other report files. Prefer a different agent for
+  review than the implementer.
+- Do not paste file contents into either file; refer to paths and line numbers.
+- `TASK.md` (≤ 40 lines): `# Task: <title>  Branch: <branch>  Planner: <agent>`, then sections
+  `Goal` (1–3 lines), `Scope` (files to touch / not to touch), `Steps` (numbered), `Done when` (commands + visible result).
+- `REPORT.md` (≤ 50 lines, English): `# Report: <title>  Branch: <branch>  Commit: <sha|uncommitted>  Implementer: <agent>`,
+  then `Özet` (2–3 lines in Turkish), `Changed` (file — why), `Verification` (exact commands + pass/fail counts),
+  `Risks / open questions`, `Next step` (exactly one; "UI check by the user" when the UI changed).
