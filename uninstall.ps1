@@ -107,7 +107,7 @@ else {
 }
 
 if ($desktopShortcuts.Count -gt 0) {
-    Write-Warning "Bu masaüstü kısayolları artık çalışmayacak:"
+    Write-Warning "These desktop shortcuts will no longer work:"
     foreach ($shortcutPath in $desktopShortcuts) {
         Write-Host "  $shortcutPath"
     }

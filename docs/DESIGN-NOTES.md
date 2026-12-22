@@ -7,6 +7,7 @@
 - `K3` - Security checks must remain strict; protected or launch-critical processes must never be closed by a saved rule.
 - `K4` - Game launchers and launch-critical application paths must remain protected during automatic activation.
 - `K5` - Saved close rules and ignored-app rules must not overlap.
+- `K6` - With unsaved-window protection on, a process that shows a visible window after `WM_CLOSE` must never be terminated, even if it started hidden.
 - `O1` - Prefer graceful `WM_CLOSE` before forced process termination.
 - `O2` - Hold process handles while closing to reduce PID reuse risks.
 - `O3` - Preserve supported restore paths for Store, Squirrel, and direct Win32 applications.

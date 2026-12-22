@@ -34,7 +34,6 @@ namespace PrePlay
         private List<RunningAppGroup> _runningApps = new List<RunningAppGroup>();
         private Dictionary<string, SavedAppRule> _savedRules = new Dictionary<string, SavedAppRule>(StringComparer.OrdinalIgnoreCase);
         private Dictionary<string, SavedAppRule> _ignoredApps = new Dictionary<string, SavedAppRule>(StringComparer.OrdinalIgnoreCase);
-        private List<ClosedAppRecord> _failedRestoreApps = new List<ClosedAppRecord>();
         private SystemMemoryInfo _lastMemInfo = new SystemMemoryInfo();
 
         private readonly DispatcherTimer _refreshTimer;
@@ -101,10 +100,7 @@ namespace PrePlay
                 return new List<ClosedAppRecord>();
 
             return session.ClosedApps
-                .Where(a => a != null &&
-                    !a.Restored &&
-                    !a.SkippedForSafety &&
-                    a.ProcessCount > 0)
+                .Where(a => a != null && a.IsRestorable())
                 .ToList();
         }
 
@@ -212,16 +208,17 @@ namespace PrePlay
             LoadIgnoredDictionary();
 
             // O4: Detect stale active session left over from a previous OS boot
-            if (_session.IsActive && _session.BootTimeUtcTicks > 0)
+            if (_session.IsActive && NativeMethods.IsDifferentBoot(
+                    _session.BootId, _session.BootUptimeMs, _session.BootTimeUtcTicks,
+                    NativeMethods.GetBootId(), NativeMethods.GetUptimeMs(), NativeMethods.GetSystemBootTimeUtcTicks()))
             {
-                long currentBoot = NativeMethods.GetSystemBootTimeUtcTicks();
-                if (currentBoot > 0 && Math.Abs(currentBoot - _session.BootTimeUtcTicks) > TimeSpan.FromMinutes(2).Ticks)
-                {
-                    _session.IsActive = false;
-                    _configManager.SaveSession(_session);
-                    _failedRestoreApps = GetRetainedRestoreCandidates(_session);
-                    _clearedStaleBootSession = true;
-                }
+                EndSessionKeepingUnrestored(_session);
+                _configManager.SaveSession(_session);
+                _clearedStaleBootSession = true;
+            }
+            else if (_session.IsActive)
+            {
+                SessionMerger.RemovePendingTrackedBy(_session.PendingRestores, _session);
             }
 
             _steamWatcher = new SteamWatcher();
@@ -305,24 +302,14 @@ namespace PrePlay
             ApplyLanguage(false);
             if (_clearedStaleBootSession)
             {
-                SetFooterStatus(Strings.Get("StatusStaleSessionRetained"));
-                RenderFailedRestorePanel();
+                SetFooterStatus(Strings.Get(_session.PendingRestores.Count > 0
+                    ? "StatusStaleSessionRetained"
+                    : "StatusStaleSessionCleared"));
             }
+            RenderFailedRestorePanel();
             RefreshDataAsync();
             SyncRefreshTimerState();
         }
-
-
-
-
-
-
-
-
-
-
-
-
 
         public void ShowAndActivate()
         {
@@ -351,7 +338,7 @@ namespace PrePlay
                 return;
             }
 
-            if (_session.IsActive && _session.ClosedApps.Any(a => !a.Restored && !a.SkippedForSafety && a.ProcessCount > 0))
+            if (_session.IsActive && _session.ClosedApps.Any(a => a.IsRestorable()))
             {
                 MessageBoxResult answer = MessageBox.Show(
                     Strings.Get("DialogExitBody"),
@@ -387,10 +374,7 @@ namespace PrePlay
 
                                 if (cont == MessageBoxResult.No)
                                 {
-                                    _failedRestoreApps = sessionToRestore.ClosedApps
-                                        .Where(a => !a.Restored && !a.SkippedForSafety && a.ProcessCount > 0)
-                                        .ToList();
-                                    _session = new GameModeSession { IsActive = false };
+                                    EndSessionKeepingUnrestored(sessionToRestore);
                                     SaveSessionWithFeedback();
                                     UpdateHeroAndMetrics();
                                     UpdateOfflineSavedStrip();
@@ -405,7 +389,7 @@ namespace PrePlay
                             }
 
                             _isBusy = false;
-                            _session = new GameModeSession { IsActive = false };
+                            EndSessionKeepingUnrestored(sessionToRestore);
                             _configManager.SaveSession(_session);
                             CompleteShutdown();
                         }));
@@ -471,7 +455,7 @@ namespace PrePlay
                 }
             }
             else if (!_isReallyExiting && _session.IsActive &&
-                     _session.ClosedApps.Any(a => !a.Restored && !a.SkippedForSafety && a.ProcessCount > 0))
+                     _session.ClosedApps.Any(a => a.IsRestorable()))
             {
                 // O3: Route direct window close through ExitApplication so restore prompt is never skipped
                 e.Cancel = true;
@@ -489,100 +473,5 @@ namespace PrePlay
                 }
             }
         }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     }
 }

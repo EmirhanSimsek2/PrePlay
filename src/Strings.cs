@@ -75,6 +75,8 @@ namespace PrePlay
             { "SteamAutoStopMsg", "Steam game exited • {0}" },
             { "SteamSkippedEditor", "{0} was skipped during automatic Steam Game Mode to avoid interrupting document work." },
             { "ClosedForceTerminated", " • Force terminated" },
+            { "ClosedMultipleInstances", " • Several instances were running; only one can be restored" },
+            { "ClosedInterrupted", "Closing was interrupted — can be restored" },
             { "ClosedGracefully", " • Cleanly closed" },
 
             // Failed Restore Panel
@@ -128,6 +130,7 @@ namespace PrePlay
             { "BadgeProtectedTip", "Skipped to prevent losing unsaved data" },
             { "BadgeRestored", "Restored ✓" },
             { "BtnRestore", "Restore" },
+            { "BtnCloseSkippedTip", "Asks the app to close normally; it stays open if it has unsaved work" },
             { "BtnForceClose", "Force Close" },
             { "BtnForceCloseTip", "Use only if you are sure no unsaved work will be lost or the app is frozen" },
             { "BtnCloseNow", "Close" },
@@ -164,6 +167,9 @@ namespace PrePlay
             { "StatusRetryFail", "Could not relaunch {0} again{1}" },
             { "StatusClosedExtra", "{0} closed (+{1} private RAM)." },
             { "StatusForceClosed", "{0} force-closed (+{1} private RAM)." },
+            { "StatusClosedOne", "{0} closed (+{1} private RAM)." },
+            { "StatusCloseNowNone", "{0} was not closed (it is protected or no longer running)." },
+            { "StatusPlanSaveFailed", "Nothing was closed: the restore record could not be saved ({0})." },
             { "StatusForceCloseNone", "Could not close {0} (may already be closed)." },
             { "StatusSelectOneFirst", "Select at least one app to close first." },
             { "StatusGenericError", "Error: {0}" },
@@ -222,6 +228,7 @@ namespace PrePlay
             { "ErrElevatedRestoreBlocked", "Blocked for safety: auto-restore from user folders is disabled while running as Administrator" },
             { "ErrUnsafePath", "Invalid or unsafe executable path" },
             { "ErrExeNotFound", "Executable file not found (may have moved or updated)" },
+            { "ErrLaunchNotVerified", "Launch was requested, but the app did not appear" },
             { "ErrRelaunchFailed", "Could not relaunch application" },
             { "ErrWScriptUnavailable", "WScript.Shell is unavailable." }
         };
@@ -280,6 +287,8 @@ namespace PrePlay
             { "SteamAutoStopMsg", "Steam oyunu kapandı • {0}" },
             { "SteamSkippedEditor", "{0} otomatik Steam Oyun Modu sırasında belge çalışmalarına müdahale olmaması için atlandı." },
             { "ClosedForceTerminated", " • Zorla sonlandırıldı" },
+            { "ClosedMultipleInstances", " • Birden çok kopya çalışıyordu; yalnızca biri geri açılabilir" },
+            { "ClosedInterrupted", "Kapatma yarıda kaldı — geri açılabilir" },
             { "ClosedGracefully", " • Temiz kapatıldı" },
 
             // Failed Restore Panel
@@ -333,6 +342,7 @@ namespace PrePlay
             { "BadgeProtectedTip", "Kaydedilmemiş veriyi korumak için zorla kapatılmadı" },
             { "BadgeRestored", "Geri Açıldı ✓" },
             { "BtnRestore", "Geri Aç" },
+            { "BtnCloseSkippedTip", "Uygulamadan normal şekilde kapanmasını ister; kaydedilmemiş veri varsa açık kalır" },
             { "BtnForceClose", "Zorla Kapat" },
             { "BtnForceCloseTip", "Yalnızca kaydedilmemiş verin olmadığından veya uygulama donduğundan eminsen kullan" },
             { "BtnCloseNow", "Kapat" },
@@ -369,6 +379,9 @@ namespace PrePlay
             { "StatusRetryFail", "{0} tekrar açılamadı{1}" },
             { "StatusClosedExtra", "{0} kapatıldı (+{1} özel RAM)." },
             { "StatusForceClosed", "{0} zorla kapatıldı (+{1} özel RAM)." },
+            { "StatusClosedOne", "{0} kapatıldı (+{1} özel RAM)." },
+            { "StatusCloseNowNone", "{0} kapatılmadı (korunuyor veya artık çalışmıyor)." },
+            { "StatusPlanSaveFailed", "Hiçbir uygulama kapatılmadı: geri açma kaydı yazılamadı ({0})." },
             { "StatusForceCloseNone", "{0} kapatılamadı (zaten kapalı olabilir)." },
             { "StatusSelectOneFirst", "Önce kapatmak istediğin en az bir uygulama seç." },
             { "StatusGenericError", "Hata: {0}" },
@@ -427,6 +440,7 @@ namespace PrePlay
             { "ErrElevatedRestoreBlocked", "Güvenlik nedeniyle yönetici modunda kullanıcı klasörlerinden otomatik başlatma engellendi" },
             { "ErrUnsafePath", "Geçersiz veya güvenli olmayan dosya yolu" },
             { "ErrExeNotFound", "Uygulama dosyası bulunamadı (güncellenmiş veya taşınmış olabilir)" },
+            { "ErrLaunchNotVerified", "Açma isteği gönderildi ama uygulama başlamadı" },
             { "ErrRelaunchFailed", "Uygulama yeniden başlatılamadı" },
             { "ErrWScriptUnavailable", "WScript.Shell kullanılamıyor." }
         };

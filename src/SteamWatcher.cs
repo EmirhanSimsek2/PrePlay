@@ -35,6 +35,7 @@ namespace PrePlay
         private volatile bool _enabled;
         private volatile bool _disposed;
         private int _adoptAppId;
+        private volatile int _confirmedAppId;
 
         public event Action<int, string> GameStarted;
         public event Action<int> GameStopped;
@@ -62,7 +63,18 @@ namespace PrePlay
         /// </summary>
         public void AdoptActiveGame(int appId)
         {
-            Interlocked.Exchange(ref _adoptAppId, appId > 0 ? appId : 0);
+            int adopted = appId > 0 ? appId : 0;
+            Interlocked.Exchange(ref _adoptAppId, adopted);
+            _confirmedAppId = adopted;
+        }
+
+        /// <summary>
+        /// The game that is running after start/stop debouncing. Unlike ReadRunningAppId it does not drop to 0
+        /// during a launcher handoff, so decisions based on it cannot end Game Mode mid-game (K1).
+        /// </summary>
+        public int ConfirmedAppId
+        {
+            get { return _confirmedAppId; }
         }
 
         public void NotifyStateChanged()
@@ -259,6 +271,7 @@ namespace PrePlay
                             DisposeSteamHandle(ref steamProcWait, ref watchedSteamPid);
                             wasEnabled = false;
                             trackedAppId = 0;
+                            _confirmedAppId = 0;
                             notifiedStart = false;
                             WaitHandle.WaitAny(new WaitHandle[] { _stopEvent.WaitHandle, _wakeEvent });
                             continue;
@@ -267,10 +280,12 @@ namespace PrePlay
                         if (!wasEnabled)
                         {
                             wasEnabled = true;
-                            trackedAppId = ReadRunningAppId();
-                            bool adopting = Interlocked.Exchange(ref _adoptAppId, 0) > 0;
-                            // K1: If adopting a persisted auto-session while game is still running, track it for stop!
-                            notifiedStart = adopting && trackedAppId > 0;
+                            int adoptedAppId = Interlocked.Exchange(ref _adoptAppId, 0);
+                            int runningNow = ReadRunningAppId();
+                            // K1: Track an adopted game even if it is gone by now, so its stop is debounced and reported too
+                            trackedAppId = runningNow > 0 ? runningNow : adoptedAppId;
+                            _confirmedAppId = trackedAppId;
+                            notifiedStart = adoptedAppId > 0;
                         }
 
                         bool useRegistry = _customAppIdReader == null;
@@ -294,6 +309,14 @@ namespace PrePlay
                                 }
                                 else
                                 {
+                                    if (trackedAppId > 0)
+                                    {
+                                        // Steam's key is gone while a game is tracked: treat it like a game exit
+                                        if (WaitDebounce(_stopDebounceMs) && ReadRunningAppId() == 0)
+                                            ReportStopped(ref trackedAppId, ref notifiedStart);
+                                        continue;
+                                    }
+
                                     // L1: Exponential backoff (5s -> 60s) when Steam isn't installed
                                     WaitHandle.WaitAny(new WaitHandle[] { _stopEvent.WaitHandle, _wakeEvent }, missingKeyBackoffMs);
                                     missingKeyBackoffMs = Math.Min(60000, missingKeyBackoffMs * 2);
@@ -334,6 +357,7 @@ namespace PrePlay
                             if (confirmed > 0)
                             {
                                 trackedAppId = confirmed;
+                                _confirmedAppId = confirmed;
                                 notifiedStart = true;
                                 string gameName = TryReadGameName(confirmed);
                                 Action<int, string> handler = GameStarted;
@@ -352,29 +376,21 @@ namespace PrePlay
                             int confirmed = ReadRunningAppId();
                             if (confirmed == 0)
                             {
-                                int prev = trackedAppId;
-                                trackedAppId = 0;
                                 DisposeSteamHandle(ref steamProcWait, ref watchedSteamPid);
-                                if (notifiedStart)
-                                {
-                                    notifiedStart = false;
-                                    Action<int> handler = GameStopped;
-                                    if (handler != null)
-                                    {
-                                        try { handler(prev); } catch { }
-                                    }
-                                }
+                                ReportStopped(ref trackedAppId, ref notifiedStart);
                                 continue;
                             }
                             else
                             {
                                 trackedAppId = confirmed;
+                                _confirmedAppId = confirmed;
                                 continue;
                             }
                         }
                         else if (trackedAppId > 0 && currentAppId > 0 && currentAppId != trackedAppId)
                         {
                             trackedAppId = currentAppId;
+                            _confirmedAppId = currentAppId;
                         }
 
                         // O2: While a game is tracked in registry mode, also wait on Steam's process handle (0% CPU)
@@ -438,6 +454,21 @@ namespace PrePlay
                     if (_workerThread == Thread.CurrentThread)
                         _workerThread = null;
                 }
+            }
+        }
+
+        private void ReportStopped(ref int trackedAppId, ref bool notifiedStart)
+        {
+            int previous = trackedAppId;
+            bool report = notifiedStart;
+            trackedAppId = 0;
+            _confirmedAppId = 0;
+            notifiedStart = false;
+
+            Action<int> handler = GameStopped;
+            if (report && handler != null)
+            {
+                try { handler(previous); } catch { }
             }
         }
 

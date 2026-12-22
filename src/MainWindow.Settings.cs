@@ -137,9 +137,9 @@ namespace PrePlay
         private void UpdateLanguageButtonStyles()
         {
             bool isTr = Strings.IsTurkish;
-            _langEnBtn.Background = !isTr ? Theme.AccentIndigo : Brushes.Transparent;
+            _langEnBtn.Background = !isTr ? Theme.ButtonIndigo : Brushes.Transparent;
             _langEnBtn.Foreground = !isTr ? Brushes.White : Theme.TextSecondary;
-            _langTrBtn.Background = isTr ? Theme.AccentIndigo : Brushes.Transparent;
+            _langTrBtn.Background = isTr ? Theme.ButtonIndigo : Brushes.Transparent;
             _langTrBtn.Foreground = isTr ? Brushes.White : Theme.TextSecondary;
         }
 

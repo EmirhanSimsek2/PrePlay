@@ -18,9 +18,12 @@ namespace PrePlay
         internal static readonly SolidColorBrush BorderWarn = FromHex("#92400E");
         internal static readonly SolidColorBrush TextPrimary = FromHex("#F1F5F9");
         internal static readonly SolidColorBrush TextSecondary = FromHex("#94A3B8");
-        internal static readonly SolidColorBrush TextMuted = FromHex("#64748B");
+        internal static readonly SolidColorBrush TextMuted = FromHex("#8593A9");
         internal static readonly SolidColorBrush AccentIndigo = FromHex("#6366F1");
         internal static readonly SolidColorBrush AccentEmerald = FromHex("#10B981");
+        // Darker fills for white text (contrast >= 4.5:1)
+        internal static readonly SolidColorBrush ButtonIndigo = FromHex("#4F46E5");
+        internal static readonly SolidColorBrush ButtonEmerald = FromHex("#047857");
         internal static readonly SolidColorBrush AccentAmber = FromHex("#F59E0B");
 
         internal static SolidColorBrush FromHex(string hex)
@@ -35,14 +38,25 @@ namespace PrePlay
 <ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
                     xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
 
+    <Style x:Key='FocusRing'>
+        <Setter Property='Control.Template'>
+            <Setter.Value>
+                <ControlTemplate>
+                    <Rectangle Margin='-3' RadiusX='8' RadiusY='8' Stroke='#C7D2FE' StrokeThickness='2' SnapsToDevicePixels='True'/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key='PrimaryButton' TargetType='Button'>
+        <Setter Property='FocusVisualStyle' Value='{StaticResource FocusRing}'/>
         <Setter Property='Foreground' Value='#FFFFFF'/>
         <Setter Property='FontSize' Value='14'/>
         <Setter Property='FontWeight' Value='SemiBold'/>
         <Setter Property='Padding' Value='22,12'/>
         <Setter Property='Cursor' Value='Hand'/>
         <Setter Property='BorderThickness' Value='0'/>
-        <Setter Property='Background' Value='#6366F1'/>
+        <Setter Property='Background' Value='#4F46E5'/>
         <Setter Property='Template'>
             <Setter.Value>
                 <ControlTemplate TargetType='Button'>
@@ -66,6 +80,7 @@ namespace PrePlay
     </Style>
 
     <Style x:Key='SubtleButton' TargetType='Button'>
+        <Setter Property='FocusVisualStyle' Value='{StaticResource FocusRing}'/>
         <Setter Property='Foreground' Value='#CBD5E1'/>
         <Setter Property='Background' Value='#1E2230'/>
         <Setter Property='BorderBrush' Value='#2E3548'/>
@@ -101,6 +116,7 @@ namespace PrePlay
     </Style>
 
     <Style x:Key='LangPillButton' TargetType='Button'>
+        <Setter Property='FocusVisualStyle' Value='{StaticResource FocusRing}'/>
         <Setter Property='Foreground' Value='#94A3B8'/>
         <Setter Property='Background' Value='Transparent'/>
         <Setter Property='BorderThickness' Value='0'/>
@@ -125,6 +141,7 @@ namespace PrePlay
     </Style>
 
     <Style x:Key='ToggleSwitchStyle' TargetType='CheckBox'>
+        <Setter Property='FocusVisualStyle' Value='{StaticResource FocusRing}'/>
         <Setter Property='Cursor' Value='Hand'/>
         <Setter Property='Foreground' Value='#E2E8F0'/>
         <Setter Property='FontSize' Value='13'/>
@@ -142,7 +159,7 @@ namespace PrePlay
                     </StackPanel>
                     <ControlTemplate.Triggers>
                         <Trigger Property='IsChecked' Value='True'>
-                            <Setter TargetName='track' Property='Background' Value='#10B981'/>
+                            <Setter TargetName='track' Property='Background' Value='#047857'/>
                             <Setter TargetName='track' Property='BorderBrush' Value='#10B981'/>
                             <Setter TargetName='thumb' Property='Background' Value='#FFFFFF'/>
                             <Setter TargetName='thumb' Property='HorizontalAlignment' Value='Right'/>
@@ -158,6 +175,7 @@ namespace PrePlay
     </Style>
 
     <Style x:Key='ModernCheckBox' TargetType='CheckBox'>
+        <Setter Property='FocusVisualStyle' Value='{StaticResource FocusRing}'/>
         <Setter Property='Cursor' Value='Hand'/>
         <Setter Property='Foreground' Value='#CBD5E1'/>
         <Setter Property='VerticalContentAlignment' Value='Center'/>

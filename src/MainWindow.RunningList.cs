@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -322,6 +323,7 @@ namespace PrePlay
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 0, 6, 0)
             };
+            AutomationProperties.SetName(cb, app.DisplayName ?? app.ProcessName ?? string.Empty);
             vis.CheckBox = cb;
 
             Action toggleSelection = delegate

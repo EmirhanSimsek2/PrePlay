@@ -17,7 +17,10 @@ namespace PrePlay
             return new string[]
             {
                 "PrePlay — Game Mode (1-Click).lnk",
-                "PrePlay — Oyun Modu (Tek Tık).lnk"
+                "PrePlay — Oyun Modu (Tek Tık).lnk",
+                "PrePlay - Oyun Modu (Tek Tik).lnk",
+                "PrePlay - Game Mode (One Click).lnk",
+                "PrePlay - Oyun Modu.lnk"
             };
         }
 
@@ -80,16 +83,7 @@ namespace PrePlay
 
         private static void RemoveLegacyLanguageShortcuts(string desktop)
         {
-            string[] legacyNames = new string[]
-            {
-                "PrePlay.lnk",
-                "PrePlay - Oyun Modu (Tek Tik).lnk",
-                "PrePlay — Oyun Modu (Tek Tık).lnk",
-                "PrePlay - Game Mode (One Click).lnk",
-                "PrePlay — Game Mode (1-Click).lnk",
-                "PrePlay - Oyun Modu.lnk"
-            };
-            foreach (string name in legacyNames)
+            foreach (string name in GetLegacyDesktopShortcutNames())
             {
                 try
                 {

@@ -50,7 +50,8 @@ $startShortcut.Save()
 
 $desktopDir = [Environment]::GetFolderPath("Desktop")
 $desktopShortcuts = Get-ChildItem -LiteralPath $desktopDir -Filter "*.lnk" -Recurse -File
-$legacyTarget = [IO.Path]::GetFullPath("C:\Projects\PrePlay\PrePlay.exe")
+# Older versions kept the executable in the repository root
+$legacyTarget = [IO.Path]::GetFullPath((Join-Path $Root "PrePlay.exe"))
 $outputSuffix = "\out\PrePlay.exe"
 $changedShortcuts = @()
 

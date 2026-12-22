@@ -85,6 +85,7 @@ namespace PrePlay
 
             // VPN Clients (K3)
             "wireguard", "openvpn-gui", "openvpn", "tailscale-ipn", "cloudflare warp", "warp-svc",
+            "nordvpn", "protonvpn", "protonvpn.client", "mullvad vpn",
 
             // Self
             "preplay", "oyunoncesi"
@@ -133,7 +134,7 @@ namespace PrePlay
         };
 
         /// <summary>
-        /// Antivirus vendor folder fragments anchored to Program Files / ProgramData so a username
+        /// Antivirus and VPN vendor folder fragments anchored to Program Files / ProgramData so a username
         /// like C:\Users\Eset\... never causes false positives (L5).
         /// </summary>
         private static readonly string[] ProtectedAvProgramFragments = new string[]
@@ -144,7 +145,14 @@ namespace PrePlay
             "\\kaspersky lab\\",
             "\\bitdefender\\",
             "\\eset\\",
-            "\\malwarebytes\\"
+            "\\malwarebytes\\",
+            "\\norton\\",
+            "\\norton security\\",
+            "\\sophos\\",
+            "\\nordvpn\\",
+            "\\proton\\vpn\\",
+            "\\protonvpn\\",
+            "\\mullvad vpn\\"
         };
 
         /// <summary>
@@ -211,6 +219,7 @@ namespace PrePlay
             public bool IsEditorApp;
             public bool HadAnyVisibleWindow;
             public bool SentHiddenClose;
+            public ClosedAppRecord Record;
             public List<TrackedProcess> Processes = new List<TrackedProcess>();
         }
 
@@ -237,6 +246,7 @@ namespace PrePlay
                 WorkingDirectory = !string.IsNullOrEmpty(exePath) ? Path.GetDirectoryName(exePath) : null,
                 ProcessCount = 0,
                 SkippedForSafety = true,
+                CloseNotAttempted = true,
                 ErrorMessage = Strings.Format("SteamSkippedEditor", displayName)
             };
         }
@@ -325,35 +335,88 @@ namespace PrePlay
             if (string.IsNullOrWhiteSpace(arguments))
                 return null;
 
-            string[] tokens = Regex.Split(arguments, @"\s+");
+            List<string> tokens = SplitRawArguments(arguments);
+            if (tokens == null)
+                return null;
+
             List<string> safeTokens = new List<string>();
-            for (int i = 0; i < tokens.Length; i++)
+            for (int i = 0; i < tokens.Count; i++)
             {
-                string token = tokens[i];
-                if (string.IsNullOrWhiteSpace(token))
-                    continue;
-                string lower = token.ToLowerInvariant();
-                if (lower.Contains("token=") ||
-                    lower.Contains("password=") ||
-                    lower.Contains("secret=") ||
-                    lower.Contains("api_key=") ||
-                    lower.Contains("apikey=") ||
-                    lower.Contains("authorization="))
-                    continue;
-                if (lower == "--token" ||
-                    lower == "--password" ||
-                    lower == "--secret" ||
-                    lower == "--api-key" ||
-                    lower == "--apikey" ||
-                    lower == "--authorization")
+                string text = tokens[i].Replace("\"", "").ToLowerInvariant();
+
+                // The value may continue in a token we cannot attribute safely: keep nothing
+                if (text.Contains("authorization:"))
+                    return null;
+
+                if (text.StartsWith("-", StringComparison.Ordinal) || text.StartsWith("/", StringComparison.Ordinal))
                 {
-                    i++;
-                    continue;
+                    int separator = text.IndexOfAny(new char[] { '=', ':' });
+                    string name = separator >= 0 ? text.Substring(0, separator) : text;
+                    if (IsSensitiveArgumentName(name))
+                    {
+                        if (separator < 0)
+                            i++; // the value is the next argument
+                        else if (separator == text.Length - 1)
+                            return null; // "--password= value": unclear where the value is
+                        continue;
+                    }
                 }
-                safeTokens.Add(token);
+
+                if (SensitiveAssignmentRegex.IsMatch(text) || UrlCredentialsRegex.IsMatch(text))
+                    continue;
+
+                safeTokens.Add(tokens[i]);
             }
             string result = string.Join(" ", safeTokens.ToArray()).Trim();
             return string.IsNullOrEmpty(result) ? null : result;
+        }
+
+        private static readonly Regex SensitiveAssignmentRegex = new Regex(
+            @"(token|password|passwd|pwd|secret|api[_-]?key|authorization)=", RegexOptions.IgnoreCase);
+        private static readonly Regex UrlCredentialsRegex = new Regex(@"://[^/\s:@]+:[^/\s@]+@");
+
+        private static bool IsSensitiveArgumentName(string name)
+        {
+            string plain = name.TrimStart('-', '/').Replace("-", "").Replace("_", "");
+            if (plain == "auth" || plain == "pw" || plain == "pwd" || plain == "pass" || plain == "passphrase")
+                return true;
+            return plain.Contains("token") || plain.Contains("password") || plain.Contains("passwd") ||
+                   plain.Contains("secret") || plain.Contains("apikey") || plain.Contains("authorization") ||
+                   plain.Contains("credential");
+        }
+
+        /// <summary>
+        /// Splits by Windows quoting rules (quotes, backslash-escaped quotes) but keeps each argument's original
+        /// text, so it can be joined back unchanged. Returns null when a quote is never closed.
+        /// </summary>
+        private static List<string> SplitRawArguments(string arguments)
+        {
+            List<string> tokens = new List<string>();
+            int start = -1;
+            int backslashes = 0;
+            bool inQuotes = false;
+            for (int i = 0; i < arguments.Length; i++)
+            {
+                char ch = arguments[i];
+                if (!inQuotes && char.IsWhiteSpace(ch))
+                {
+                    if (start >= 0)
+                        tokens.Add(arguments.Substring(start, i - start));
+                    start = -1;
+                    backslashes = 0;
+                    continue;
+                }
+                if (start < 0)
+                    start = i;
+                if (ch == '"' && backslashes % 2 == 0)
+                    inQuotes = !inQuotes;
+                backslashes = ch == '\\' ? backslashes + 1 : 0;
+            }
+            if (inQuotes)
+                return null;
+            if (start >= 0)
+                tokens.Add(arguments.Substring(start));
+            return tokens;
         }
 
         public static Dictionary<int, string> TryGetProcessArgumentsMap()
@@ -520,9 +583,12 @@ namespace PrePlay
                 string lower = exePath.ToLowerInvariant();
                 if (lower.IndexOf("\\epic games\\", StringComparison.Ordinal) >= 0 ||
                     lower.IndexOf("\\xboxgames\\", StringComparison.Ordinal) >= 0 ||
-                    lower.IndexOf("\\gog galaxy\\games\\", StringComparison.Ordinal) >= 0 ||
+                    lower.IndexOf("\\gog galaxy\\", StringComparison.Ordinal) >= 0 ||
+                    lower.IndexOf("\\galaxyclient\\", StringComparison.Ordinal) >= 0 ||
+                    lower.IndexOf("\\gog.com\\galaxy\\", StringComparison.Ordinal) >= 0 ||
+                    lower.IndexOf("\\rockstar games\\", StringComparison.Ordinal) >= 0 ||
                     lower.IndexOf("\\riot games\\", StringComparison.Ordinal) >= 0 ||
-                    lower.IndexOf("\\ubisoft game launcher\\games\\", StringComparison.Ordinal) >= 0 ||
+                    lower.IndexOf("\\ubisoft game launcher\\", StringComparison.Ordinal) >= 0 ||
                     lower.IndexOf("\\ea games\\", StringComparison.Ordinal) >= 0)
                     return true;
             }
@@ -831,19 +897,31 @@ namespace PrePlay
 
         public GameModeSession ActivateGameMode(IList<SavedAppRule> targetRules, IList<SavedAppRule> ignoredRules, bool gracefulCloseFirst, bool protectUnsavedWindows, bool skipDocumentEditorsForSteam)
         {
-            return ActivateGameMode(targetRules, ignoredRules, gracefulCloseFirst, protectUnsavedWindows, skipDocumentEditorsForSteam, null);
+            return ActivateGameMode(targetRules, ignoredRules, gracefulCloseFirst, protectUnsavedWindows, skipDocumentEditorsForSteam, (Func<GameModeSession, bool>)null);
         }
 
         public GameModeSession ActivateGameMode(IList<SavedAppRule> targetRules, IList<SavedAppRule> ignoredRules, bool gracefulCloseFirst, bool protectUnsavedWindows, bool skipDocumentEditorsForSteam, Action<GameModeSession> sessionProgressCallback)
+        {
+            Func<GameModeSession, bool> saver = null;
+            if (sessionProgressCallback != null)
+                saver = delegate(GameModeSession s) { sessionProgressCallback(s); return true; };
+            return ActivateGameMode(targetRules, ignoredRules, gracefulCloseFirst, protectUnsavedWindows, skipDocumentEditorsForSteam, saver);
+        }
+
+        /// <summary>
+        /// saveProgress is first called with the full plan BEFORE any WM_CLOSE. If it returns false, nothing is closed
+        /// and the returned session is inactive with PlanSaveFailed set (O4).
+        /// </summary>
+        public GameModeSession ActivateGameMode(IList<SavedAppRule> targetRules, IList<SavedAppRule> ignoredRules, bool gracefulCloseFirst, bool protectUnsavedWindows, bool skipDocumentEditorsForSteam, Func<GameModeSession, bool> saveProgress)
         {
             GameModeSession session = new GameModeSession
             {
                 IsActive = true,
                 BootTimeUtcTicks = NativeMethods.GetSystemBootTimeUtcTicks(),
+                BootId = NativeMethods.GetBootId(),
+                BootUptimeMs = NativeMethods.GetUptimeMs(),
                 StartedAtIso = DateTime.Now.ToString("o")
             };
-            if (sessionProgressCallback != null)
-                sessionProgressCallback(session);
 
             if (targetRules == null || targetRules.Count == 0)
                 return session;
@@ -1008,6 +1086,19 @@ namespace PrePlay
 
             try
             {
+                foreach (PendingGroupClose pg in pendingGroups.Values)
+                {
+                    pg.Record = CreatePlannedRecord(pg);
+                    session.ClosedApps.Add(pg.Record);
+                }
+                if (pendingGroups.Count > 0 && saveProgress != null && !saveProgress(session))
+                {
+                    session.IsActive = false;
+                    session.PlanSaveFailed = true;
+                    session.ClosedApps.Clear();
+                    return session;
+                }
+
                 // ProtectUnsavedWindows requires graceful WM_CLOSE first (no hidden config mismatch)
                 bool doGraceful = gracefulCloseFirst || protectUnsavedWindows;
 
@@ -1181,49 +1272,15 @@ namespace PrePlay
                 // Step 3: Evaluate each group — protect unsaved visible windows, terminate rest via held handles (K1, O1, O2)
                 foreach (PendingGroupClose pg in pendingGroups.Values)
                 {
-                    List<string> processArgumentList = pg.Processes.Select(p => p.Arguments).ToList();
-                    List<bool> visibleWindows = pg.Processes.Select(p => p.HadVisibleWindow).ToList();
-                    string primaryArguments = SelectPrimaryArguments(processArgumentList, visibleWindows);
+                    ClosedAppRecord record = pg.Record;
 
-                    ClosedAppRecord record = new ClosedAppRecord
+                    // K6: also covers apps that started hidden and opened a prompt because of WM_CLOSE
+                    bool windowIsHung;
+                    if (protectUnsavedWindows && GroupHasVisibleWindow(pg, out windowIsHung))
                     {
-                        GroupKey = pg.GroupKey,
-                        ProcessName = pg.ProcessName,
-                        DisplayName = pg.DisplayName,
-                        ExecutablePath = pg.ExecutablePath,
-                        AppUserModelId = pg.AppUserModelId,
-                        WorkingDirectory = !string.IsNullOrEmpty(pg.ExecutablePath) ? Path.GetDirectoryName(pg.ExecutablePath) : null,
-                        Arguments = primaryArguments
-                    };
-
-                    // Check if any process in this group STILL holds a visible window open after WM_CLOSE
-                    bool stillHasVisibleWindow = false;
-                    bool windowIsHung = false;
-                    if (doGraceful && protectUnsavedWindows && pg.HadAnyVisibleWindow)
-                    {
-                        foreach (TrackedProcess tp in pg.Processes)
-                        {
-                            bool hung;
-                            if (NativeMethods.WaitForSingleObject(tp.Handle, 0) != NativeMethods.WAIT_OBJECT_0 &&
-                                NativeMethods.ProcessHasAnyVisibleWindow(tp.Pid, out hung))
-                            {
-                                stillHasVisibleWindow = true;
-                                if (hung) windowIsHung = true;
-                                break;
-                            }
-                        }
-                    }
-
-                    if (stillHasVisibleWindow)
-                    {
-                        record.SkippedForSafety = true;
-                        record.ErrorMessage = windowIsHung
-                            ? Strings.Get("ErrWindowHung")
-                            : Strings.Get("ErrWindowStillOpen");
-                        session.Warnings.Add(pg.DisplayName + ": " + record.ErrorMessage);
-                        session.ClosedApps.Add(record);
-                        if (sessionProgressCallback != null)
-                            sessionProgressCallback(session);
+                        MarkSkippedForOpenWindow(session, record, windowIsHung);
+                        if (saveProgress != null)
+                            saveProgress(session);
                         continue;
                     }
 
@@ -1236,12 +1293,20 @@ namespace PrePlay
                     int failedCount = 0;
                     long freedMem = 0;
                     double freedCpu = 0;
+                    bool blockedByWindow = false;
+                    bool blockingWindowHung = false;
 
                     foreach (TrackedProcess tp in ordered)
                     {
                         bool exited = NativeMethods.WaitForSingleObject(tp.Handle, 0) == NativeMethods.WAIT_OBJECT_0;
                         if (!exited)
                         {
+                            // K6: a prompt may have opened since the group check
+                            if (protectUnsavedWindows && GroupHasVisibleWindow(pg, out blockingWindowHung))
+                            {
+                                blockedByWindow = true;
+                                break;
+                            }
                             if (NativeMethods.TerminateProcess(tp.Handle, 1))
                             {
                                 exited = NativeMethods.WaitForSingleObject(tp.Handle, 1500) == NativeMethods.WAIT_OBJECT_0;
@@ -1262,6 +1327,15 @@ namespace PrePlay
                         }
                     }
 
+                    if (blockedByWindow)
+                    {
+                        MarkSkippedForOpenWindow(session, record, blockingWindowHung);
+                        if (saveProgress != null)
+                            saveProgress(session);
+                        continue;
+                    }
+
+                    record.Planned = false;
                     record.ProcessCount = closedCount;
                     record.FreedMemoryBytes = freedMem;
                     record.FreedCpuPercent = closedCount > 0 ? freedCpu : 0;
@@ -1272,15 +1346,11 @@ namespace PrePlay
                         session.Warnings.Add(pg.DisplayName + ": " + record.ErrorMessage);
                     }
 
-                    if (closedCount > 0 || failedCount > 0)
-                    {
-                        session.ClosedApps.Add(record);
-                        session.TotalFreedBytes += record.FreedMemoryBytes;
-                        session.TotalFreedCpuPercent += record.FreedCpuPercent;
-                        session.TotalProcessesClosed += closedCount;
-                    }
-                    if (sessionProgressCallback != null)
-                        sessionProgressCallback(session);
+                    session.TotalFreedBytes += record.FreedMemoryBytes;
+                    session.TotalFreedCpuPercent += record.FreedCpuPercent;
+                    session.TotalProcessesClosed += closedCount;
+                    if (saveProgress != null)
+                        saveProgress(session);
                 }
             }
             finally
@@ -1309,22 +1379,84 @@ namespace PrePlay
             return session;
         }
 
+        private static ClosedAppRecord CreatePlannedRecord(PendingGroupClose pg)
+        {
+            List<string> processArgumentList = pg.Processes.Select(p => p.Arguments).ToList();
+            List<bool> visibleWindows = pg.Processes.Select(p => p.HadVisibleWindow).ToList();
+            return new ClosedAppRecord
+            {
+                GroupKey = pg.GroupKey,
+                ProcessName = pg.ProcessName,
+                DisplayName = pg.DisplayName,
+                ExecutablePath = pg.ExecutablePath,
+                AppUserModelId = pg.AppUserModelId,
+                WorkingDirectory = !string.IsNullOrEmpty(pg.ExecutablePath) ? Path.GetDirectoryName(pg.ExecutablePath) : null,
+                Arguments = SelectPrimaryArguments(processArgumentList, visibleWindows),
+                HadVisibleWindow = pg.HadAnyVisibleWindow,
+                MultipleInstances = HasMultipleInstances(pg.ProcessName, processArgumentList),
+                Planned = true
+            };
+        }
+
+        public static bool HasMultipleInstances(string processName, IList<string> arguments)
+        {
+            return IsGenericProcessName(processName) && arguments.Count(a => !IsHelperProcessArguments(a)) > 1;
+        }
+
+        private static bool GroupHasVisibleWindow(PendingGroupClose pg, out bool hung)
+        {
+            hung = false;
+            foreach (TrackedProcess tp in pg.Processes)
+            {
+                if (NativeMethods.WaitForSingleObject(tp.Handle, 0) != NativeMethods.WAIT_OBJECT_0 &&
+                    NativeMethods.ProcessHasAnyVisibleWindow(tp.Pid, out hung))
+                    return true;
+            }
+            return false;
+        }
+
+        private static void MarkSkippedForOpenWindow(GameModeSession session, ClosedAppRecord record, bool hung)
+        {
+            record.Planned = false;
+            record.SkippedForSafety = true;
+            record.ForceTerminated = false;
+            record.ErrorMessage = Strings.Get(hung ? "ErrWindowHung" : "ErrWindowStillOpen");
+            session.Warnings.Add(record.DisplayName + ": " + record.ErrorMessage);
+        }
+
+        /// <summary>How long a launch made through another program may take to show the real process.</summary>
+        public int LaunchVerifyTimeoutMs = 10000;
+
         public RestoreResult RestoreApps(GameModeSession session)
         {
             RestoreResult result = new RestoreResult();
             if (session == null || session.ClosedApps == null)
                 return result;
 
+            // Launch everything first, then verify, so slow apps share one waiting period
+            List<ClosedAppRecord> unverified = new List<ClosedAppRecord>();
             foreach (ClosedAppRecord rec in session.ClosedApps)
             {
-                if (rec.Restored || rec.SkippedForSafety || rec.ProcessCount <= 0)
+                if (!rec.IsRestorable())
                     continue;
 
-                int status = RestoreSingleApp(rec);
-                if (status == 1)
+                bool needsVerification;
+                int status = LaunchApp(rec, out needsVerification);
+                if (status == 1 && needsVerification)
+                    unverified.Add(rec);
+                else if (status == 1)
                     result.RestoredCount++;
                 else if (status == 2)
                     result.AlreadyRunningCount++;
+                else
+                    result.FailedApps.Add(rec.DisplayName ?? rec.ProcessName);
+            }
+
+            VerifyLaunches(unverified);
+            foreach (ClosedAppRecord rec in unverified)
+            {
+                if (rec.Restored)
+                    result.RestoredCount++;
                 else
                     result.FailedApps.Add(rec.DisplayName ?? rec.ProcessName);
             }
@@ -1339,9 +1471,57 @@ namespace PrePlay
         /// </summary>
         public int RestoreSingleApp(ClosedAppRecord rec)
         {
-            if (rec == null)
-                return 0;
+            bool needsVerification;
+            int status = LaunchApp(rec, out needsVerification);
+            if (status == 1 && needsVerification)
+            {
+                VerifyLaunches(new List<ClosedAppRecord> { rec });
+                return rec.Restored ? 1 : 0;
+            }
+            return status;
+        }
 
+        /// <summary>
+        /// Starting explorer.exe or Update.exe proves nothing about the app itself, so look for its process (O3).
+        /// </summary>
+        private void VerifyLaunches(List<ClosedAppRecord> records)
+        {
+            Stopwatch waited = Stopwatch.StartNew();
+            List<ClosedAppRecord> waiting = new List<ClosedAppRecord>(records);
+            while (waiting.Count > 0)
+            {
+                foreach (ClosedAppRecord rec in waiting)
+                {
+                    if (IsTargetRunning(rec, false))
+                    {
+                        rec.Restored = true;
+                        rec.ErrorMessage = null;
+                    }
+                }
+                waiting.RemoveAll(r => r.Restored);
+                if (waiting.Count == 0 || waited.ElapsedMilliseconds >= LaunchVerifyTimeoutMs)
+                    break;
+                Thread.Sleep(250);
+            }
+            foreach (ClosedAppRecord rec in waiting)
+                rec.ErrorMessage = Strings.Get("ErrLaunchNotVerified");
+        }
+
+        private static readonly HashSet<string> BrowserProcesses = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "chrome", "msedge", "brave", "vivaldi", "opera", "firefox"
+        };
+
+        /// <summary>
+        /// Browsers restart background processes on their own; those do not bring the closed window back.
+        /// </summary>
+        public static bool NeedsVisibleWindowToCountAsRunning(ClosedAppRecord rec)
+        {
+            return rec.HadVisibleWindow && rec.ProcessName != null && BrowserProcesses.Contains(rec.ProcessName);
+        }
+
+        private bool IsTargetRunning(ClosedAppRecord rec, bool requireVisibleWindow)
+        {
             // Check if already running in current session (matching path when available)
             try
             {
@@ -1351,7 +1531,8 @@ namespace PrePlay
                 {
                     try
                     {
-                        if (p.SessionId == _currentSessionId && !p.HasExited)
+                        if (p.SessionId == _currentSessionId && !p.HasExited &&
+                            (!requireVisibleWindow || NativeMethods.ProcessHasAnyVisibleWindow(p.Id)))
                         {
                             if (!string.IsNullOrEmpty(rec.ExecutablePath))
                             {
@@ -1377,13 +1558,23 @@ namespace PrePlay
                     catch { }
                     finally { p.Dispose(); }
                 }
-                if (running)
-                {
-                    rec.Restored = true;
-                    return 2;
-                }
+                return running;
             }
             catch { }
+            return false;
+        }
+
+        private int LaunchApp(ClosedAppRecord rec, out bool needsVerification)
+        {
+            needsVerification = false;
+            if (rec == null)
+                return 0;
+
+            if (IsTargetRunning(rec, NeedsVisibleWindowToCountAsRunning(rec)))
+            {
+                rec.Restored = true;
+                return 2;
+            }
 
             bool isElevated = NativeMethods.IsRunningAsAdministrator();
 
@@ -1395,13 +1586,13 @@ namespace PrePlay
                 {
                     bool ok = LaunchOnStaThread(new ProcessStartInfo
                     {
-                        FileName = "explorer.exe",
+                        FileName = ExplorerPath,
                         Arguments = "shell:AppsFolder\\" + rec.AppUserModelId,
                         UseShellExecute = true
                     });
                     if (ok)
                     {
-                        rec.Restored = true;
+                        needsVerification = true;
                         return 1;
                     }
                 }
@@ -1420,12 +1611,13 @@ namespace PrePlay
             }
 
             // Path 2: Squirrel Electron app (e.g. Discord\app-1.0.9xxx\Discord.exe -> ..\Update.exe --processStart Discord.exe) (O3)
-            ProcessStartInfo squirrelPsi = TryBuildSquirrelStartInfo(rec.ExecutablePath);
+            // Not when elevated: Update.exe would start the app with administrator rights
+            ProcessStartInfo squirrelPsi = isElevated ? null : TryBuildSquirrelStartInfo(rec.ExecutablePath);
             if (squirrelPsi != null)
             {
                 if (LaunchOnStaThread(squirrelPsi))
                 {
-                    rec.Restored = true;
+                    needsVerification = true;
                     return 1;
                 }
             }
@@ -1437,22 +1629,32 @@ namespace PrePlay
                 return 0;
             }
 
+            if (isElevated)
+            {
+                // The shell starts it as the normal user. Explorer takes no app arguments, and elevated
+                // restores never pass them anyway (O5).
+                if (LaunchOnStaThread(new ProcessStartInfo
+                {
+                    FileName = ExplorerPath,
+                    Arguments = "\"" + rec.ExecutablePath + "\"",
+                    UseShellExecute = true
+                }))
+                {
+                    needsVerification = true;
+                    return 1;
+                }
+                rec.ErrorMessage = Strings.Get("ErrRelaunchFailed");
+                return 0;
+            }
+
             ProcessStartInfo psi = new ProcessStartInfo
             {
                 FileName = rec.ExecutablePath,
                 UseShellExecute = true
             };
             string restoreArguments = BuildBrowserRestoreArguments(rec.ProcessName, rec.ExecutablePath, rec.Arguments);
-            if (!isElevated && !string.IsNullOrEmpty(restoreArguments))
+            if (!string.IsNullOrEmpty(restoreArguments))
                 psi.Arguments = restoreArguments;
-            else if (isElevated &&
-                     BuildBrowserRestoreArguments(rec.ProcessName, rec.ExecutablePath, null) == "--restore-last-session" &&
-                     !Regex.IsMatch(rec.Arguments ?? string.Empty, @"(?:^|\s)--app(?:-id)?=", RegexOptions.IgnoreCase) &&
-                     (rec.Arguments == null ||
-                      (rec.Arguments.IndexOf("http://", StringComparison.OrdinalIgnoreCase) < 0 &&
-                       rec.Arguments.IndexOf("https://", StringComparison.OrdinalIgnoreCase) < 0 &&
-                       rec.Arguments.IndexOf("file://", StringComparison.OrdinalIgnoreCase) < 0)))
-                Trace.WriteLine("Elevated restore omitted Chromium session arguments for " + rec.ProcessName + ".");
             if (!string.IsNullOrEmpty(rec.WorkingDirectory) && Directory.Exists(rec.WorkingDirectory))
             {
                 psi.WorkingDirectory = rec.WorkingDirectory;
@@ -1466,6 +1668,11 @@ namespace PrePlay
 
             rec.ErrorMessage = Strings.Get("ErrRelaunchFailed");
             return 0;
+        }
+
+        private string ExplorerPath
+        {
+            get { return _windowsDir + "explorer.exe"; }
         }
 
         private bool IsSafeRestorePath(string exePath, bool isElevated)

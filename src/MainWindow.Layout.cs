@@ -344,7 +344,9 @@ namespace PrePlay
             };
             _dismissFailedBtn.Click += delegate
             {
-                _failedRestoreApps.Clear();
+                if (_isBusy) return; // a running operation is writing the session file
+                _session.PendingRestores.Clear();
+                SaveSessionWithFeedback();
                 RenderFailedRestorePanel();
             };
             Grid.SetColumn(_dismissFailedBtn, 1);
