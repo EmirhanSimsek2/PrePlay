@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -66,7 +67,7 @@ namespace PrePlay
                 }
 
                 _mainActionButton.Content = _isBusy ? Strings.Get("BtnProcessing") : Strings.Get("BtnStop");
-                _mainActionButton.Background = Theme.AccentEmerald;
+                _mainActionButton.Background = Theme.ButtonEmerald;
 
                 _metricRamLabel.Text = Strings.Get("MetricRamActive");
                 _metricRamValue.Text = ConfigManager.FormatBytes(_session.TotalFreedBytes);
@@ -117,7 +118,7 @@ namespace PrePlay
                 }
 
                 _mainActionButton.Content = _isBusy ? Strings.Get("BtnStarting") : Strings.Get("BtnStart");
-                _mainActionButton.Background = Theme.AccentIndigo;
+                _mainActionButton.Background = Theme.ButtonIndigo;
 
                 _metricRamLabel.Text = Strings.Get("MetricRamReady");
                 _metricRamValue.Text = ConfigManager.FormatBytes(estMem);
@@ -150,7 +151,7 @@ namespace PrePlay
         {
             if (!_showRunningWhileActive)
             {
-                _tabSummaryBtn.Background = Theme.AccentEmerald;
+                _tabSummaryBtn.Background = Theme.ButtonEmerald;
                 _tabSummaryBtn.Foreground = Brushes.White;
                 _tabSummaryBtn.BorderBrush = Theme.AccentEmerald;
 
@@ -160,7 +161,7 @@ namespace PrePlay
             }
             else
             {
-                _tabRunningBtn.Background = Theme.AccentIndigo;
+                _tabRunningBtn.Background = Theme.ButtonIndigo;
                 _tabRunningBtn.Foreground = Brushes.White;
                 _tabRunningBtn.BorderBrush = Theme.AccentIndigo;
 
@@ -242,8 +243,11 @@ namespace PrePlay
                     Margin = new Thickness(5, -1, 0, 0),
                     Padding = new Thickness(2, 0, 2, 0),
                     Cursor = Cursors.Hand,
+                    FocusVisualStyle = (Style)Resources["FocusRing"],
                     ToolTip = Strings.Get("RemoveRuleTip")
                 };
+                AutomationProperties.SetName(removeBtn, Strings.Get("RemoveRuleTip") + ": " +
+                    (capturedRule.DisplayName ?? capturedRule.ProcessName));
                 removeBtn.Click += delegate
                 {
                     _savedRules.Remove(capturedRule.RuleKey);
@@ -325,8 +329,11 @@ namespace PrePlay
                     Margin = new Thickness(5, -1, 0, 0),
                     Padding = new Thickness(2, 0, 2, 0),
                     Cursor = Cursors.Hand,
+                    FocusVisualStyle = (Style)Resources["FocusRing"],
                     ToolTip = Strings.Get("UnhideAppTip")
                 };
+                AutomationProperties.SetName(removeBtn, Strings.Get("UnhideAppTip") + ": " +
+                    (capturedRule.DisplayName ?? capturedRule.ProcessName));
                 removeBtn.Click += delegate
                 {
                     _ignoredApps.Remove(capturedRule.RuleKey);
@@ -401,11 +408,14 @@ namespace PrePlay
 
                 string sub = captured.SkippedForSafety
                     ? captured.ErrorMessage
+                    : captured.Planned
+                    ? Strings.Get("ClosedInterrupted")
                     : Strings.Format("ClosedCountFormat",
                         captured.ProcessName,
                         captured.ProcessCount,
                         (string.IsNullOrEmpty(captured.ErrorMessage) ? "" : " • " + captured.ErrorMessage)
-                        + (captured.ForceTerminated ? Strings.Get("ClosedForceTerminated") : Strings.Get("ClosedGracefully")));
+                        + (captured.ForceTerminated ? Strings.Get("ClosedForceTerminated") : Strings.Get("ClosedGracefully"))
+                        + (captured.MultipleInstances ? Strings.Get("ClosedMultipleInstances") : ""));
 
                 nameStack.Children.Add(new TextBlock
                 {
@@ -465,18 +475,24 @@ namespace PrePlay
                         Foreground = Theme.AccentAmber
                     };
 
-                    Button forceBtn = new Button
+                    bool offerForce = !captured.CloseNotAttempted;
+                    Button closeSkippedBtn = new Button
                     {
-                        Content = Strings.Get("BtnForceClose"),
+                        Content = Strings.Get(offerForce ? "BtnForceClose" : "BtnCloseNow"),
                         Style = (Style)Resources["SubtleButton"],
                         Padding = new Thickness(9, 5, 9, 5),
                         VerticalAlignment = VerticalAlignment.Center,
                         IsEnabled = !_isBusy,
-                        ToolTip = Strings.Get("BtnForceCloseTip")
+                        ToolTip = Strings.Get(offerForce ? "BtnForceCloseTip" : "BtnCloseSkippedTip")
                     };
-                    forceBtn.Click += delegate
+                    closeSkippedBtn.Click += delegate
                     {
                         if (_isBusy) return;
+                        if (!offerForce)
+                        {
+                            CloseSkippedAppAsync(captured, false);
+                            return;
+                        }
                         MessageBoxResult confirm = MessageBox.Show(
                             Strings.Format("DialogForceBody", captured.DisplayName ?? captured.ProcessName),
                             Strings.Get("DialogForceTitle"),
@@ -485,12 +501,12 @@ namespace PrePlay
                             MessageBoxResult.No);
                         if (confirm == MessageBoxResult.Yes)
                         {
-                            ForceCloseSkippedAppAsync(captured);
+                            CloseSkippedAppAsync(captured, true);
                         }
                     };
 
                     skipActions.Children.Add(skipBadge);
-                    skipActions.Children.Add(forceBtn);
+                    skipActions.Children.Add(closeSkippedBtn);
                     Grid.SetColumn(skipActions, 4);
                     g.Children.Add(skipActions);
                 }
@@ -570,13 +586,13 @@ namespace PrePlay
         private void RenderFailedRestorePanel()
         {
             _failedRestoreList.Children.Clear();
-            if (_failedRestoreApps.Count == 0)
+            if (_session.PendingRestores.Count == 0)
             {
                 _failedRestorePanel.Visibility = Visibility.Collapsed;
                 return;
             }
 
-            foreach (ClosedAppRecord rec in _failedRestoreApps.ToList())
+            foreach (ClosedAppRecord rec in _session.PendingRestores.ToList())
             {
                 ClosedAppRecord captured = rec;
                 Grid row = new Grid { Margin = new Thickness(0, 3, 0, 3) };
@@ -630,7 +646,8 @@ namespace PrePlay
                                 _configManager.LogError("RetryRestoreApp", t.Exception);
                             if (st > 0)
                             {
-                                _failedRestoreApps.Remove(captured);
+                                _session.PendingRestores.Remove(captured);
+                                SaveSessionWithFeedback();
                                 SetFooterStatus(Strings.Format("StatusRestoredOne", captured.DisplayName ?? captured.ProcessName));
                             }
                             else

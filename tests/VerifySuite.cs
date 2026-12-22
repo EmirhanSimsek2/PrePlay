@@ -57,6 +57,8 @@ class Verifier
         string trayMarker = args[7];
         string eaExe = args[8];
         string steamGameExe = args[9];
+        string promptExe = args[10];
+        string squirrelExe = args[11];
         string tempData = Path.Combine(Path.GetTempPath(), "OyunOncesiData_" + Guid.NewGuid().ToString("N"));
 
         List<Process> spawned = new List<Process>();
@@ -123,6 +125,17 @@ class Verifier
             Assert(ProcessManager.IsLaunchCritical("riotgame", @"D:\Riot Games\League of Legends\League.exe"), "P2-6: Riot Games library marked launch-critical");
             Assert(pm.IsProtected("EAAntiCheat.GameServiceLauncher", @"C:\Program Files\EA\EA AntiCheat\EAAntiCheat.GameServiceLauncher.exe"), "P2-6: EA AntiCheat protected");
             Assert(pm.IsProtected("EAAntiCheat.GameServiceLauncher", null), "B-8: EA AntiCheat real process name protected independently of path");
+            Assert(ProcessManager.IsLaunchCritical("Launcher", @"C:\Program Files\Rockstar Games\Launcher\Launcher.exe") &&
+                   ProcessManager.IsLaunchCritical("UplayWebCore", @"C:\Program Files (x86)\Ubisoft\Ubisoft Game Launcher\UplayWebCore.exe") &&
+                   ProcessManager.IsLaunchCritical("GalaxyClient Helper", @"C:\Program Files (x86)\GOG Galaxy\GalaxyClient Helper.exe") &&
+                   ProcessManager.IsLaunchCritical("GalaxyCommunication", @"C:\ProgramData\GOG.com\Galaxy\redists\GalaxyCommunication.exe"),
+                "OR8: Rockstar, Ubisoft and GOG helper processes are launch-critical by folder");
+            Assert(pm.IsProtected("NordVPN", @"C:\Program Files\NordVPN\NordVPN.exe") &&
+                   pm.IsProtected("ProtonVPN.Client", @"C:\Program Files\Proton\VPN\v4.0.0\ProtonVPN.Client.exe") &&
+                   pm.IsProtected("Mullvad VPN", @"C:\Program Files\Mullvad VPN\Mullvad VPN.exe") &&
+                   pm.IsProtected("NortonUI", @"C:\Program Files\Norton\Suite\NortonUI.exe") &&
+                   pm.IsProtected("Sophos UI", @"C:\Program Files\Sophos\Sophos UI\Sophos UI.exe"),
+                "OR8: NordVPN, Proton VPN, Mullvad, Norton and Sophos are protected");
             Assert(!pm.IsProtected("Notepad", @"C:\Program Files\WindowsApps\Microsoft.WindowsNotepad_11.2405.13.0_x64__8wekyb3d8bbwe\Notepad\Notepad.exe"), "Store Notepad allowed as user app");
             Assert(!pm.IsProtected("CalculatorApp", @"C:\Program Files\WindowsApps\Microsoft.WindowsCalculator_11.2405.2.0_x64__8wekyb3d8bbwe\CalculatorApp.exe"), "Store Calculator allowed as user app");
 
@@ -147,6 +160,7 @@ class Verifier
                 "B-3: Steam-skipped editor becomes a protected summary record");
             Assert(skippedEditor.DisplayName == "Code",
                 "B-3: Steam-skipped editor displays a friendly process name");
+            Assert(skippedEditor.CloseNotAttempted, "OR7: Steam-skipped editor is marked so a graceful close is offered first");
             Assert(ProcessManager.ExtractProcessArguments("\"C:\\Program Files\\App\\app.exe\" --minimized --profile test") == "--minimized --profile test",
                 "P1-4: Quoted executable command line extracts only original arguments");
             Assert(ProcessManager.ExtractProcessArguments(@"C:\Apps\app.exe --hidden") == "--hidden",
@@ -159,6 +173,20 @@ class Verifier
                 "B-9: Sensitive token arguments are removed before session persistence");
             Assert(ProcessManager.SanitizeRestoredArguments("--profile Default --token secret --password hunter2") == "--profile Default",
                 "B-9: Sensitive token arguments in separate-value form are removed");
+            Assert(ProcessManager.SanitizeRestoredArguments("--password \"a b c\" --minimized") == "--minimized",
+                "OR6: A quoted secret with spaces is removed completely");
+            Assert(ProcessManager.SanitizeRestoredArguments("--auth-token X --minimized") == "--minimized" &&
+                   ProcessManager.SanitizeRestoredArguments("/password:X /tray") == "/tray" &&
+                   ProcessManager.SanitizeRestoredArguments("--db_password=X --tray") == "--tray",
+                "OR6: --auth-token, colon and prefixed key forms are removed");
+            Assert(ProcessManager.SanitizeRestoredArguments("--password \"a\\\"b c\" --tray") == "--tray",
+                "OR6: An escaped quote does not end the secret early");
+            Assert(ProcessManager.SanitizeRestoredArguments("--tray --password \"a b") == null &&
+                   ProcessManager.SanitizeRestoredArguments("--tray --password= abc") == null,
+                "OR6: Ambiguous argument lists are dropped completely");
+            Assert(ProcessManager.SanitizeRestoredArguments("--profile-directory=\"Profile 1\" \"C:\\My Docs\\a.txt\"") ==
+                   "--profile-directory=\"Profile 1\" \"C:\\My Docs\\a.txt\"",
+                "OR6: Harmless quoted arguments keep their original text");
             Assert(ProcessManager.ExtractProcessArguments(@"C:\Program Files\App\App.exe --hidden") == "--hidden",
                 "B-9: Executable paths containing spaces are split correctly");
             string chromePath = @"C:\Program Files\Google\Chrome\Application\chrome.exe";
@@ -273,6 +301,25 @@ class Verifier
             Assert(pTray.HasExited && pTray.ExitCode == 0, "LIVE O1: Tray app exited gracefully with ExitCode=0 via hidden WM_CLOSE");
             Assert(File.Exists(trayMarker) && File.ReadAllText(trayMarker) == "TRAY_GRACEFUL_OK", "LIVE O1: Tray app ran FormClosing cleanly");
 
+            // 5b2. LIVE K6: App that starts hidden and opens a prompt on WM_CLOSE must survive
+            Process pPrompt = Process.Start(promptExe); spawned.Add(pPrompt);
+            Assert(WaitForHiddenWindow(pPrompt.Id, 5000) && !NativeMethods.ProcessHasAnyVisibleWindow(pPrompt.Id),
+                "LIVE K6: Prompt test app starts hidden");
+            SavedAppRule promptRule = new SavedAppRule
+            {
+                RuleKey = ProcessManager.ComputeGroupKey("OyunOncesiPromptApp", promptExe),
+                ProcessName = "OyunOncesiPromptApp",
+                ExecutablePath = promptExe,
+                DisplayName = "Prompt App"
+            };
+            GameModeSession promptSession = pm.ActivateGameMode(new[] { promptRule }, true, true);
+            Assert(!pPrompt.HasExited && NativeMethods.ProcessHasAnyVisibleWindow(pPrompt.Id),
+                "LIVE K6: Hidden app that opened a save prompt was NOT terminated");
+            Assert(promptSession.ClosedApps.Count == 1 && promptSession.ClosedApps[0].SkippedForSafety &&
+                   !promptSession.ClosedApps[0].CloseNotAttempted && !promptSession.ClosedApps[0].IsRestorable(),
+                "LIVE K6/OR7: It is reported as protected, with a close attempt on record");
+            pPrompt.Kill(); pPrompt.WaitForExit(1000);
+
             // 5c. LIVE K4 & K5: Launch-critical apps (EADesktop, steamapps game) & IgnoredApps NEVER closed by ActivateGameMode
             Process pEa = Process.Start(eaExe); spawned.Add(pEa);
             Process pGame = Process.Start(steamGameExe); spawned.Add(pGame);
@@ -336,7 +383,27 @@ class Verifier
             Task.WaitAll(stressTasks);
             Assert(stressFoundDummy == 12, "LIVE K4: 4-thread concurrent ScanRunningApps consistently found dummy app (12/12)");
 
-            GameModeSession dummySession = pm.ActivateGameMode(new[] { dummyRule }, true, true);
+            GameModeSession refusedSession = pm.ActivateGameMode(new[] { dummyRule }, null, true, true, false,
+                delegate(GameModeSession s) { return false; });
+            Assert(refusedSession.PlanSaveFailed && !refusedSession.IsActive && refusedSession.ClosedApps.Count == 0 && !pDummy.HasExited,
+                "LIVE OR5/O4: Nothing is closed when the plan cannot be saved");
+
+            bool planSeenBeforeClose = false;
+            int planCalls = 0;
+            GameModeSession dummySession = pm.ActivateGameMode(new[] { dummyRule }, null, true, true, false,
+                delegate(GameModeSession s)
+                {
+                    if (planCalls++ == 0)
+                    {
+                        cfgMgr.SaveSession(s);
+                        GameModeSession onDisk = cfgMgr.LoadSession();
+                        planSeenBeforeClose = !pDummy.HasExited && onDisk.IsActive && onDisk.ClosedApps.Count == 1 &&
+                            onDisk.ClosedApps[0].Planned && onDisk.ClosedApps[0].ProcessCount == 0 && onDisk.ClosedApps[0].IsRestorable();
+                    }
+                    return true;
+                });
+            Assert(planSeenBeforeClose, "LIVE OR5/O4: A restorable plan is on disk before anything is closed");
+            Assert(!dummySession.ClosedApps[0].Planned, "OR5: The plan mark is cleared once the app is closed");
             Assert(dummySession.TotalProcessesClosed == 1 && pDummy.HasExited, "LIVE O2: Held-handle termination succeeded");
             Assert(dummySession.TotalFreedBytes > 8 * 1024 * 1024 && dummySession.TotalFreedBytes < 20 * 1024 * 1024,
                 "LIVE O9: Private Working Set RAM accurate without DLL bloat (" + ConfigManager.FormatBytes(dummySession.TotalFreedBytes) + ")");
@@ -351,6 +418,27 @@ class Verifier
             Process[] relaunched = Process.GetProcessesByName("OyunOncesiDummyApp");
             Assert(relaunched.Length >= 1, "LIVE O3: Restored dummy app verified running");
             foreach (Process p in relaunched) { try { p.Kill(); p.WaitForExit(1000); } catch { } p.Dispose(); }
+
+            // 7b. LIVE O3: Starting Update.exe alone is not a successful restore
+            if (!NativeMethods.IsRunningAsAdministrator())
+            {
+                int defaultVerifyTimeout = pm.LaunchVerifyTimeoutMs;
+                ClosedAppRecord squirrelRec = new ClosedAppRecord
+                {
+                    ProcessName = "OyunOncesiSquirrelApp", DisplayName = "Squirrel App", ExecutablePath = squirrelExe, ProcessCount = 1
+                };
+                pm.LaunchVerifyTimeoutMs = 1200;
+                Assert(pm.RestoreSingleApp(squirrelRec) == 0 && !squirrelRec.Restored && !string.IsNullOrEmpty(squirrelRec.ErrorMessage),
+                    "LIVE OR4/O3: Update.exe ran but the app did not appear -> reported as failed");
+                pm.LaunchVerifyTimeoutMs = defaultVerifyTimeout;
+                File.WriteAllText(Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(squirrelExe)), "launch.txt"), "1");
+                GameModeSession squirrelSession = new GameModeSession();
+                squirrelSession.ClosedApps.Add(squirrelRec);
+                RestoreResult squirrelResult = pm.RestoreApps(squirrelSession);
+                Assert(squirrelResult.RestoredCount == 1 && squirrelRec.Restored && squirrelRec.ErrorMessage == null,
+                    "LIVE OR4/O3: Retry succeeds once the app really starts");
+                foreach (Process p in Process.GetProcessesByName("OyunOncesiSquirrelApp")) { try { p.Kill(); p.WaitForExit(1000); } catch { } p.Dispose(); }
+            }
 
             // 8. LIVE: SteamWatcher real registry read + state machine & launcher flicker debounce
             using (SteamWatcher realWatcher = new SteamWatcher())
@@ -411,6 +499,9 @@ class Verifier
                     Volatile.Write(ref simulatedAppId, 0);
                     watcher.NotifyStateChanged();
                     Thread.Sleep(90);
+                    Assert(watcher.ReadRunningAppId() == 0 && watcher.ConfirmedAppId == 1091500 &&
+                           MainWindow.ComputeSteamReconcileAction(true, true, watcher.ConfirmedAppId, 0) == SteamReconcileAction.None,
+                        "OR2/K1: Reconcile during a launcher handoff does not stop Game Mode");
                     Volatile.Write(ref simulatedAppId, 1091500);
                     watcher.NotifyStateChanged();
                     Thread.Sleep(380);
@@ -460,6 +551,20 @@ class Verifier
                     Volatile.Write(ref simId, 0);
                     adoptWatcher.NotifyStateChanged();
                     Assert(adoptedStopEvt.Wait(2000) && stoppedId == 1091500, "K1 AdoptActiveGame: Fires GameStopped when adopted game exits");
+                }
+            }
+
+            // 8b2. K1: Persisted Steam session whose game is already gone at startup still stops
+            {
+                int goneStopped = 0;
+                ManualResetEventSlim goneEvt = new ManualResetEventSlim(false);
+                using (SteamWatcher goneWatcher = new SteamWatcher(() => 0, id => null, 100, 200))
+                {
+                    goneWatcher.GameStopped += id => { goneStopped = id; goneEvt.Set(); };
+                    goneWatcher.AdoptActiveGame(1091500);
+                    goneWatcher.Enabled = true;
+                    Assert(goneEvt.Wait(2000) && goneStopped == 1091500 && goneWatcher.ConfirmedAppId == 0,
+                        "OR2/K1: Adopted game that is already gone fires GameStopped after the debounce");
                 }
             }
 
@@ -530,7 +635,13 @@ class Verifier
             Assert(modeController.ResolveToggle(false, false, false, 1) == GameModeTransition.Start, "P3-1: Controller resolves inactive mode with saved rules to Start");
             Assert(modeController.ResolveToggle(false, false, false, 0) == GameModeTransition.NoRules, "B-5: Controller resolves toggle with no saved rules to NoRules");
             Assert(modeController.ResolveToggle(true, false, false, 1) == GameModeTransition.Busy, "B-5: Controller resolves busy toggle separately");
-            Assert(modeController.ResolveSteam(false, false, true, true, 0, 1) == GameModeTransition.Stop, "P3-1: Controller resolves Steam session exit to Stop");
+            Assert(MainWindow.ComputeSteamReconcileAction(true, true, 0, 1) == SteamReconcileAction.StopGameMode, "P3-1: Steam session exit resolves to Stop");
+            Assert(modeController.ResolveSteamStart(true, false, true) == GameModeTransition.Busy,
+                "OR1/K1: Steam start during a restore is kept for later instead of dropped");
+            Assert(modeController.ResolveSteamStart(false, false, true) == GameModeTransition.None &&
+                   modeController.ResolveSteamStart(false, false, false) == GameModeTransition.Start &&
+                   modeController.ResolveSteamStart(true, true, false) == GameModeTransition.Exiting,
+                "OR1: Steam start outside a busy operation resolves as before");
 
             string previousLanguage = Strings.CurrentLanguage;
             Strings.CurrentLanguage = "en";
@@ -583,6 +694,51 @@ class Verifier
             Assert(mergeSession.TotalFreedCpuPercent == 100,
                 "SessionMerger: total CPU percent capped at 100");
 
+            GameModeSession dedupeSession = new GameModeSession();
+            ClosedAppRecord firstClose = new ClosedAppRecord { GroupKey = "app|x", ProcessCount = 2, FreedMemoryBytes = 10, Restored = true };
+            ClosedAppRecord secondClose = new ClosedAppRecord { GroupKey = "APP|x", ProcessCount = 1, FreedMemoryBytes = 5 };
+            SessionMerger.MergeClosedApps(dedupeSession, new[] { firstClose }, 0);
+            GameModeSession snapshot = SessionMerger.CreateSnapshot(dedupeSession, new[] { secondClose });
+            Assert(dedupeSession.ClosedApps.Count == 1 && dedupeSession.ClosedApps[0] == firstClose && snapshot.ClosedApps.Count == 1,
+                "OR5: Progress snapshot does not change the live session");
+            SessionMerger.MergeClosedApps(dedupeSession, new[] { secondClose }, 0);
+            Assert(dedupeSession.ClosedApps.Count == 1 && dedupeSession.ClosedApps[0].ProcessCount == 3 &&
+                   dedupeSession.ClosedApps[0].FreedMemoryBytes == 15 && dedupeSession.ClosedApps[0].IsRestorable() &&
+                   dedupeSession.TotalProcessesClosed == 3,
+                "DU1: Closing the same app twice keeps one restorable record");
+
+            GameModeSession pendingSession = new GameModeSession();
+            SessionMerger.AddPending(pendingSession.PendingRestores, new[] { new ClosedAppRecord { GroupKey = "a", ProcessCount = 1 }, new ClosedAppRecord { GroupKey = "b", ProcessCount = 1 } });
+            SessionMerger.AddPending(pendingSession.PendingRestores, new[] { new ClosedAppRecord { GroupKey = "A", ProcessCount = 4 } });
+            Assert(cfgMgr.SaveSession(pendingSession) && cfgMgr.LoadSession().PendingRestores.Count == 2,
+                "OR3: Pending restores are saved once per app and survive a reload");
+            pendingSession.ClosedApps.Add(new ClosedAppRecord { GroupKey = "b", ProcessCount = 1 });
+            SessionMerger.RemovePendingTrackedBy(pendingSession.PendingRestores, pendingSession);
+            Assert(pendingSession.PendingRestores.Count == 1 && pendingSession.PendingRestores[0].ProcessCount == 4,
+                "OR3: A new session takes over only the apps it closed itself");
+            File.WriteAllText(Path.Combine(tempData, "session.json"),
+                "{\"IsActive\":true,\"ClosedApps\":[{\"ProcessName\":\"old\",\"ProcessCount\":1}],\"PendingRestores\":null}");
+            GameModeSession oldFormat = cfgMgr.LoadSession();
+            Assert(oldFormat.IsActive && oldFormat.PendingRestores != null && oldFormat.PendingRestores.Count == 0 && oldFormat.ClosedApps[0].IsRestorable(),
+                "OR3: session.json from an older version still loads");
+
+            Assert(ProcessManager.NeedsVisibleWindowToCountAsRunning(new ClosedAppRecord { ProcessName = "msedge", HadVisibleWindow = true }) &&
+                   !ProcessManager.NeedsVisibleWindowToCountAsRunning(new ClosedAppRecord { ProcessName = "msedge" }) &&
+                   !ProcessManager.NeedsVisibleWindowToCountAsRunning(new ClosedAppRecord { ProcessName = "spotify", HadVisibleWindow = true }),
+                "DU3: Only browsers that had a window need a visible window to count as running");
+            Assert(ProcessManager.HasMultipleInstances("node", new[] { "a.js", "b.js" }) &&
+                   !ProcessManager.HasMultipleInstances("node", new[] { "a.js" }) &&
+                   !ProcessManager.HasMultipleInstances("chrome", new[] { "x", "y" }),
+                "DU4: Several scripts on one runtime are flagged");
+            long bootTicks = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc).Ticks;
+            long hourTicks = TimeSpan.FromHours(1).Ticks;
+            Assert(!NativeMethods.IsDifferentBoot(7, 1000, bootTicks, 7, 5000, bootTicks + hourTicks),
+                "DU5: A clock change does not look like a new boot");
+            Assert(NativeMethods.IsDifferentBoot(7, 1000, bootTicks, 8, 5000, bootTicks) &&
+                   NativeMethods.IsDifferentBoot(0, 9000, bootTicks, 0, 100, bootTicks) &&
+                   NativeMethods.IsDifferentBoot(0, 0, bootTicks, 7, 5000, bootTicks + hourTicks),
+                "DU5: New boot ID, lower uptime and old-format boot times are detected");
+
             GameModeSession retainedSession = new GameModeSession { IsActive = false };
             retainedSession.ClosedApps.Add(new ClosedAppRecord { ProcessName = "notepad", ProcessCount = 1, ExecutablePath = @"C:\Windows\notepad.exe" });
             retainedSession.ClosedApps.Add(new ClosedAppRecord { ProcessName = "protected", ProcessCount = 0, SkippedForSafety = true });
@@ -633,12 +789,23 @@ class Verifier
                 "P3-6: Desktop shortcut names are language-independent");
             Assert(ShortcutHelper.GetLegacyDesktopShortcutNames()[0].Contains("1-Click"),
                 "B-11: English 1-Click legacy shortcut name is included for safe cleanup");
+            Assert(ShortcutHelper.GetLegacyDesktopShortcutNames().Contains("PrePlay - Oyun Modu.lnk") &&
+                   ShortcutHelper.GetLegacyDesktopShortcutNames().Contains("PrePlay - Game Mode (One Click).lnk"),
+                "DU7: Cleanup uses the full legacy shortcut list");
             extLoaded.AutoSteamGameMode = false;
             cfgMgr.SaveConfig(extLoaded);
+
+            GameModeSession staleSession = new GameModeSession { IsActive = true, BootTimeUtcTicks = 1 };
+            staleSession.ClosedApps.Add(new ClosedAppRecord { GroupKey = "stale", ProcessName = "stale", DisplayName = "Stale", ProcessCount = 1 });
+            staleSession.PendingRestores.Add(new ClosedAppRecord { GroupKey = "older", ProcessName = "older", DisplayName = "Older", ProcessCount = 1 });
+            Assert(cfgMgr.SaveSession(staleSession), "OR3: Stale session prepared");
 
             using (TrayManager tray = new TrayManager())
             {
                 MainWindow win = new MainWindow(cfgMgr, pm, tray);
+                GameModeSession afterStart = cfgMgr.LoadSession();
+                Assert(!afterStart.IsActive && afterStart.PendingRestores.Count == 2,
+                    "OR3: After a reboot, closed and earlier pending apps both stay in the retry list on disk");
                 Assert(win != null && win.Content != null, "WPF MainWindow constructed cleanly");
                 Assert(Strings.CurrentLanguage == "en" && Strings.Get("HeroReady") == "Game Mode Ready", "English UI active by default");
                 win.SetLanguage("tr");
@@ -666,7 +833,7 @@ class Verifier
                 try { if (!p.HasExited) p.Kill(); } catch { }
                 try { p.Dispose(); } catch { }
             }
-            foreach (string n in new[] { "OyunOncesiDummyApp", "OyunOncesiPathTest", "OyunOncesiUnsavedApp", "OyunOncesiFlushApp", "OyunOncesiTrayApp", "OyunOncesiSteamGame" })
+            foreach (string n in new[] { "OyunOncesiDummyApp", "OyunOncesiPathTest", "OyunOncesiUnsavedApp", "OyunOncesiFlushApp", "OyunOncesiTrayApp", "OyunOncesiSteamGame", "OyunOncesiPromptApp", "OyunOncesiSquirrelApp" })
             {
                 foreach (Process p in Process.GetProcessesByName(n))
                 {

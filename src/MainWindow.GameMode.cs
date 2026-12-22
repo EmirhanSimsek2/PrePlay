@@ -31,17 +31,12 @@ namespace PrePlay
 
             if (_session != null && _session.IsActive && _session.AutoActivatedBySteam)
             {
-                int curRunning = _steamWatcher.ReadRunningAppId();
-                if (curRunning > 0)
-                {
-                    _steamWatcher.AdoptActiveGame(_session.SteamAppId > 0 ? _session.SteamAppId : curRunning);
-                    _steamWatcher.Enabled = true;
-                }
-                else
-                {
-                    _steamWatcher.Enabled = true;
+                int gameId = _session.SteamAppId > 0 ? _session.SteamAppId : _steamWatcher.ReadRunningAppId();
+                // If the game is already gone, the watcher reports its exit after the normal stop debounce
+                _steamWatcher.AdoptActiveGame(gameId);
+                _steamWatcher.Enabled = true;
+                if (gameId == 0)
                     Dispatcher.BeginInvoke(new Action(ReconcileSteam), DispatcherPriority.Background);
-                }
                 return;
             }
 
@@ -64,6 +59,54 @@ namespace PrePlay
             }
         }
 
+        /// <summary>
+        /// Replaces the current session with an inactive one. Apps that were closed but not restored stay
+        /// in the retry list until they are restored or dismissed.
+        /// </summary>
+        private void EndSessionKeepingUnrestored(GameModeSession ended)
+        {
+            List<ClosedAppRecord> pending = new List<ClosedAppRecord>(_session.PendingRestores);
+            SessionMerger.AddPending(pending, GetRetainedRestoreCandidates(ended));
+            _session = new GameModeSession { IsActive = false, PendingRestores = pending };
+        }
+
+        private void AdoptActivatedSession(GameModeSession activated)
+        {
+            List<ClosedAppRecord> pending = new List<ClosedAppRecord>(_session.PendingRestores);
+            SessionMerger.RemovePendingTrackedBy(pending, activated);
+            activated.PendingRestores = pending;
+            _session = activated;
+        }
+
+        /// <summary>
+        /// Saves the close plan and progress of extra apps on top of the session that is already active (O4).
+        /// </summary>
+        private Func<GameModeSession, bool> CreateExtraCloseSaver()
+        {
+            GameModeSession current = _session;
+            return delegate(GameModeSession inProgress)
+            {
+                return _configManager.SaveSession(SessionMerger.CreateSnapshot(current, inProgress.ClosedApps));
+            };
+        }
+
+        private string PlanSaveFailedMessage()
+        {
+            return Strings.Format("StatusPlanSaveFailed", _configManager.LastError ?? Strings.Get("StatusFileAccessErr"));
+        }
+
+        /// <summary>
+        /// Activation threw. If its plan was already saved, apps may be closed: keep that session so they can be restored.
+        /// </summary>
+        private void RecoverFailedActivation(GameModeSession lastSaved)
+        {
+            if (lastSaved == null) return;
+            AdoptActivatedSession(lastSaved);
+            SaveSessionWithFeedback();
+            RenderList(true);
+            SyncTrayState();
+        }
+
         private void CloseAdditionalAppAsync(RunningAppGroup app)
         {
             if (_isBusy || app == null) return;
@@ -81,23 +124,32 @@ namespace PrePlay
             bool graceful = _config.GracefulCloseFirst;
             bool protectUnsaved = _config.ProtectUnsavedWindows;
             List<SavedAppRule> ignoredSnapshot = _ignoredApps.Values.ToList();
+            Func<GameModeSession, bool> saver = CreateExtraCloseSaver();
 
             Task.Run(delegate
             {
-                return _processManager.ActivateGameMode(new SavedAppRule[] { rule }, ignoredSnapshot, graceful, protectUnsaved);
+                return _processManager.ActivateGameMode(new SavedAppRule[] { rule }, ignoredSnapshot, graceful, protectUnsaved, false, saver);
             }).ContinueWith(delegate(Task<GameModeSession> t)
             {
                 Dispatcher.BeginInvoke(new Action(delegate
                 {
-                    if (!t.IsFaulted && t.Result != null)
+                    if (!t.IsFaulted && t.Result != null && t.Result.PlanSaveFailed)
+                    {
+                        SetFooterStatus(PlanSaveFailedMessage());
+                    }
+                    else if (!t.IsFaulted && t.Result != null)
                     {
                         SessionMerger.MergeClosedApps(
                             _session, t.Result.ClosedApps, t.Result.SystemMemoryGainBytes);
+                        SessionMerger.RemovePendingTrackedBy(_session.PendingRestores, _session);
+                        RenderFailedRestorePanel();
 
                         SaveSessionWithFeedback();
 
                         ClosedAppRecord first = t.Result.ClosedApps.FirstOrDefault();
-                        if (first != null && first.SkippedForSafety)
+                        if (first == null)
+                            SetFooterStatus(Strings.Format("StatusCloseNowNone", app.DisplayName));
+                        else if (first.SkippedForSafety || first.ProcessCount == 0)
                             SetFooterStatus(app.DisplayName + ": " + first.ErrorMessage);
                         else
                             SetFooterStatus(Strings.Format("StatusClosedExtra",
@@ -115,7 +167,11 @@ namespace PrePlay
             });
         }
 
-        private void ForceCloseSkippedAppAsync(ClosedAppRecord skippedRecord)
+        /// <summary>
+        /// Closes an app that was left open. force=false sends WM_CLOSE with unsaved-window protection on;
+        /// force=true is only offered after such an attempt was refused (O1).
+        /// </summary>
+        private void CloseSkippedAppAsync(ClosedAppRecord skippedRecord, bool force)
         {
             if (_isBusy || skippedRecord == null) return;
             _isBusy = true;
@@ -131,30 +187,45 @@ namespace PrePlay
             };
 
             List<SavedAppRule> ignoredSnapshot = _ignoredApps.Values.ToList();
+            Func<GameModeSession, bool> saver = CreateExtraCloseSaver();
 
             Task.Run(delegate
             {
-                return _processManager.ActivateGameMode(new SavedAppRule[] { rule }, ignoredSnapshot, false, false);
+                return _processManager.ActivateGameMode(new SavedAppRule[] { rule }, ignoredSnapshot, !force, !force, false, saver);
             }).ContinueWith(delegate(Task<GameModeSession> t)
             {
                 Dispatcher.BeginInvoke(new Action(delegate
                 {
-                    if (!t.IsFaulted && t.Result != null)
+                    if (t.IsFaulted)
+                    {
+                        _configManager.LogError("CloseSkippedAppAsync", t.Exception);
+                        SetFooterStatus(Strings.Format("StatusForceCloseNone", skippedRecord.DisplayName));
+                    }
+                    else if (t.Result.PlanSaveFailed)
+                    {
+                        SetFooterStatus(PlanSaveFailedMessage());
+                    }
+                    else
                     {
                         ClosedAppRecord closed = t.Result.ClosedApps.FirstOrDefault();
-                        if (closed != null && closed.ProcessCount > 0)
+                        if (closed != null && (closed.ProcessCount > 0 || closed.SkippedForSafety))
                         {
                             _session.ClosedApps.Remove(skippedRecord);
                             SessionMerger.MergeClosedApps(
                                 _session, new ClosedAppRecord[] { closed }, t.Result.SystemMemoryGainBytes);
-                            SaveSessionWithFeedback();
-                            SetFooterStatus(Strings.Format("StatusForceClosed",
-                                closed.DisplayName, ConfigManager.FormatBytes(closed.FreedMemoryBytes)));
+                            SessionMerger.RemovePendingTrackedBy(_session.PendingRestores, _session);
+                            RenderFailedRestorePanel();
+                            SetFooterStatus(closed.SkippedForSafety
+                                ? closed.DisplayName + ": " + closed.ErrorMessage
+                                : Strings.Format(force ? "StatusForceClosed" : "StatusClosedOne",
+                                    closed.DisplayName, ConfigManager.FormatBytes(closed.FreedMemoryBytes)));
                         }
                         else
                         {
                             SetFooterStatus(Strings.Format("StatusForceCloseNone", skippedRecord.DisplayName));
                         }
+                        // Always: the plan written before closing must not stay on disk as if it were the outcome
+                        SaveSessionWithFeedback();
                     }
                     EndBusy();
                     UpdateHeroAndMetrics();
@@ -196,10 +267,10 @@ namespace PrePlay
             if (!_session.IsActive)
             {
                 _isBusy = true;
-                _failedRestoreApps.Clear();
-                RenderFailedRestorePanel();
                 UpdateHeroAndMetrics();
 
+                List<ClosedAppRecord> pendingSnapshot = new List<ClosedAppRecord>(_session.PendingRestores);
+                GameModeSession lastSaved = null;
                 List<SavedAppRule> targets = _savedRules.Values.ToList();
                 List<SavedAppRule> ignoredSnapshot = _ignoredApps.Values.ToList();
                 bool graceful = _config.GracefulCloseFirst;
@@ -210,7 +281,10 @@ namespace PrePlay
                     return _processManager.ActivateGameMode(targets, ignoredSnapshot, graceful, protectUnsaved, false,
                         delegate(GameModeSession sessionInProgress)
                         {
-                            _configManager.SaveSession(sessionInProgress);
+                            sessionInProgress.PendingRestores = pendingSnapshot;
+                            bool saved = _configManager.SaveSession(sessionInProgress);
+                            if (saved) lastSaved = sessionInProgress;
+                            return saved;
                         });
                 }).ContinueWith(delegate(Task<GameModeSession> t)
                 {
@@ -219,6 +293,7 @@ namespace PrePlay
                         if (t.IsFaulted)
                         {
                             _configManager.LogError("ActivateGameMode", t.Exception);
+                            RecoverFailedActivation(lastSaved);
                             SetFooterStatus(Strings.Format("StatusGenericError",
                                 t.Exception != null ? t.Exception.GetBaseException().Message : Strings.Get("StatusUnknownError")));
                             EndBusy();
@@ -226,13 +301,25 @@ namespace PrePlay
                             return;
                         }
 
-                        _session = t.Result;
+                        if (t.Result.PlanSaveFailed)
+                        {
+                            string failMsg = PlanSaveFailedMessage();
+                            EndBusy();
+                            UpdateHeroAndMetrics();
+                            SetFooterStatus(failMsg);
+                            if (fromTrayOrShortcut || !IsVisible)
+                                _trayManager.ShowNotification(Strings.Get("AppTitle"), failMsg, System.Windows.Forms.ToolTipIcon.Warning);
+                            return;
+                        }
+
+                        AdoptActivatedSession(t.Result);
                         _showRunningWhileActive = false;
                         SaveSessionWithFeedback();
                         EndBusy();
                         UpdateHeroAndMetrics();
                         UpdateOfflineSavedStrip();
                         UpdateIgnoredAppsStrip();
+                        RenderFailedRestorePanel();
                         RenderList(true);
                         SyncTrayState();
                         RefreshDataAsync();
@@ -270,17 +357,15 @@ namespace PrePlay
                         if (t.IsFaulted)
                             _configManager.LogError("RestoreApps", t.Exception);
 
-                        if (shouldRestore && res.FailedApps.Count > 0)
+                        // Counted from the records, so nothing is lost even if RestoreApps itself failed
+                        List<ClosedAppRecord> notRestored = GetRetainedRestoreCandidates(currentSession);
+                        if (shouldRestore && notRestored.Count > 0)
                         {
-                            _failedRestoreApps = currentSession.ClosedApps
-                                .Where(a => !a.Restored && !a.SkippedForSafety && a.ProcessCount > 0)
-                                .ToList();
-
-                            string failedNames = string.Join(", ", res.FailedApps);
+                            string failedNames = string.Join(", ", notRestored.Select(a => a.DisplayName ?? a.ProcessName));
                             string msg = GameModeMessages.DeactivatedPartialFail(
-                                res.RestoredCount, res.FailedApps.Count, failedNames);
+                                res.RestoredCount, notRestored.Count, failedNames);
 
-                            _session = new GameModeSession { IsActive = false };
+                            EndSessionKeepingUnrestored(currentSession);
                             SaveSessionWithFeedback();
                             EndBusy();
                             UpdateHeroAndMetrics();
@@ -296,12 +381,10 @@ namespace PrePlay
                             return;
                         }
 
-                        _failedRestoreApps.Clear();
-                        RenderFailedRestorePanel();
-
-                        _session = new GameModeSession { IsActive = false };
+                        _session = new GameModeSession { IsActive = false, PendingRestores = _session.PendingRestores };
                         SaveSessionWithFeedback();
                         EndBusy();
+                        RenderFailedRestorePanel();
                         UpdateHeroAndMetrics();
                         UpdateOfflineSavedStrip();
                         UpdateIgnoredAppsStrip();
@@ -341,7 +424,8 @@ namespace PrePlay
         {
             if (_isBusy || _isReallyExiting || !_config.AutoSteamGameMode) return;
 
-            int running = _steamWatcher.ReadRunningAppId();
+            // Debounced value: a raw 0 may only be a launcher handoff in the middle of a game (K1)
+            int running = _steamWatcher.ConfirmedAppId;
             int pendingId = _pendingSteamStartAppId;
             string pendingName = _pendingSteamStartName;
             _pendingSteamStartAppId = 0;
@@ -370,18 +454,20 @@ namespace PrePlay
         {
             Dispatcher.BeginInvoke(new Action(delegate
             {
-                if (_isReallyExiting || !_config.AutoSteamGameMode) return;
-                if (_session.IsActive) return;
+                if (!_config.AutoSteamGameMode) return;
 
-                if (_isBusy)
+                GameModeTransition transition = _gameModeController.ResolveSteamStart(
+                    _isBusy, _isReallyExiting, _session.IsActive);
+                if (transition == GameModeTransition.Busy)
                 {
                     // K2: Record pending start so EndBusy -> ReconcileSteam picks it up regardless of operation duration
                     _pendingSteamStartAppId = appId;
                     _pendingSteamStartName = gameName;
-                    return;
                 }
-
-                StartGameModeForSteamAsync(appId, gameName);
+                else if (transition == GameModeTransition.Start)
+                {
+                    StartGameModeForSteamAsync(appId, gameName);
+                }
             }));
         }
 
@@ -398,10 +484,10 @@ namespace PrePlay
             if (targets.Count == 0) return;
 
             _isBusy = true;
-            _failedRestoreApps.Clear();
-            RenderFailedRestorePanel();
             UpdateHeroAndMetrics();
 
+            List<ClosedAppRecord> pendingSnapshot = new List<ClosedAppRecord>(_session.PendingRestores);
+            GameModeSession lastSaved = null;
             List<SavedAppRule> ignoredSnapshot = _ignoredApps.Values.ToList();
             bool graceful = _config.GracefulCloseFirst;
             bool protectUnsaved = _config.ProtectUnsavedWindows;
@@ -411,7 +497,14 @@ namespace PrePlay
                 return _processManager.ActivateGameMode(targets, ignoredSnapshot, graceful, protectUnsaved, true,
                     delegate(GameModeSession sessionInProgress)
                     {
-                        _configManager.SaveSession(sessionInProgress);
+                        // Saved with the plan, so an interrupted session still ends with its game
+                        sessionInProgress.AutoActivatedBySteam = true;
+                        sessionInProgress.SteamAppId = appId;
+                        sessionInProgress.SteamGameName = gameName;
+                        sessionInProgress.PendingRestores = pendingSnapshot;
+                        bool saved = _configManager.SaveSession(sessionInProgress);
+                        if (saved) lastSaved = sessionInProgress;
+                        return saved;
                     });
             }).ContinueWith(delegate(Task<GameModeSession> t)
             {
@@ -422,12 +515,23 @@ namespace PrePlay
                     if (t.IsFaulted)
                     {
                         _configManager.LogError("SteamAutoActivateGameMode", t.Exception);
+                        RecoverFailedActivation(lastSaved);
                         EndBusy();
                         UpdateHeroAndMetrics();
                         return;
                     }
 
-                    _session = t.Result;
+                    if (t.Result.PlanSaveFailed)
+                    {
+                        string failMsg = PlanSaveFailedMessage();
+                        EndBusy();
+                        UpdateHeroAndMetrics();
+                        SetFooterStatus(failMsg);
+                        _trayManager.ShowNotification(Strings.Get("AppTitle"), failMsg, System.Windows.Forms.ToolTipIcon.Warning);
+                        return;
+                    }
+
+                    AdoptActivatedSession(t.Result);
                     _session.AutoActivatedBySteam = true;
                     _session.SteamAppId = appId;
                     _session.SteamGameName = gameName;
@@ -437,6 +541,7 @@ namespace PrePlay
                     UpdateHeroAndMetrics();
                     UpdateOfflineSavedStrip();
                     UpdateIgnoredAppsStrip();
+                    RenderFailedRestorePanel();
                     RenderList(true);
                     SyncTrayState();
                     RefreshDataAsync();
@@ -460,7 +565,7 @@ namespace PrePlay
                 _pendingSteamStartName = null;
 
                 if (!_session.IsActive || !_session.AutoActivatedBySteam) return;
-                if (_isBusy) return; // K2: EndBusy -> ReconcileSteam will see RunningAppID == 0 and stop automatically
+                if (_isBusy) return; // K2: EndBusy -> ReconcileSteam will see ConfirmedAppId == 0 and stop automatically
 
                 ToggleGameModeAsync(true, true);
             }));

@@ -239,6 +239,44 @@ namespace PrePlay
             }
         }
 
+        public static long GetUptimeMs()
+        {
+            try { return (long)GetTickCount64(); }
+            catch { return 0; }
+        }
+
+        /// <summary>
+        /// Windows' own boot counter. Unlike a computed boot time it does not move when the clock is changed.
+        /// Returns 0 when it is not available.
+        /// </summary>
+        public static int GetBootId()
+        {
+            try
+            {
+                object value = Microsoft.Win32.Registry.GetValue(
+                    @"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters",
+                    "BootId", 0);
+                return value is int ? (int)value : 0;
+            }
+            catch
+            {
+                return 0;
+            }
+        }
+
+        public static bool IsDifferentBoot(
+            int savedBootId, long savedUptimeMs, long savedBootTicks,
+            int currentBootId, long currentUptimeMs, long currentBootTicks)
+        {
+            if (savedUptimeMs > 0 && currentUptimeMs > 0 && currentUptimeMs < savedUptimeMs)
+                return true;
+            if (savedBootId > 0 && currentBootId > 0)
+                return savedBootId != currentBootId;
+            // Sessions written by older versions, or no boot counter
+            return savedBootTicks > 0 && currentBootTicks > 0 &&
+                   Math.Abs(currentBootTicks - savedBootTicks) > TimeSpan.FromMinutes(2).Ticks;
+        }
+
         /// <summary>
         /// Collects hidden ownerless top-level windows per PID so tray-minimized apps can receive
         /// a graceful WM_CLOSE before TerminateProcess (O1).

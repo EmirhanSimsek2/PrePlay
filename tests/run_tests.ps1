@@ -150,6 +150,64 @@ class TrayForm : Form {
     & $Csc /nologo /target:winexe /out:$trayExe "/r:$FwDir\System.Windows.Forms.dll" "/r:$FwDir\System.Drawing.dll" $trayCs
     if ($LASTEXITCODE -ne 0) { throw "Tray app build failed" }
 
+    # 4b2. Hidden tray app that opens a visible prompt on WM_CLOSE and stays alive (K6)
+    $promptCs = Join-Path $TempWork "OyunOncesiPromptApp.cs"
+    $promptExe = Join-Path $TempWork "OyunOncesiPromptApp.exe"
+    @"
+using System;
+using System.Windows.Forms;
+class PromptTrayForm : Form {
+    private Form _prompt;
+    public PromptTrayForm() {
+        Text = "Hidden Prompt Test";
+        ShowInTaskbar = false;
+        CreateHandle();
+        FormClosing += (s, e) => {
+            e.Cancel = true;
+            if (_prompt == null) {
+                _prompt = new Form { Text = "Save changes?", Width = 240, Height = 120, ShowInTaskbar = false };
+                _prompt.FormClosing += (s2, e2) => { e2.Cancel = true; };
+                _prompt.Show();
+            }
+        };
+    }
+    protected override void SetVisibleCore(bool value) {
+        base.SetVisibleCore(false);
+    }
+    [STAThread]
+    static void Main() {
+        Application.EnableVisualStyles();
+        PromptTrayForm f = new PromptTrayForm();
+        Application.Run();
+        GC.KeepAlive(f);
+    }
+}
+"@ | Set-Content -Path $promptCs -Encoding UTF8
+    & $Csc /nologo /target:winexe /out:$promptExe "/r:$FwDir\System.Windows.Forms.dll" "/r:$FwDir\System.Drawing.dll" $promptCs
+    if ($LASTEXITCODE -ne 0) { throw "Prompt app build failed" }
+
+    # 4b3. Fake Squirrel layout: Update.exe starts the app only when launch.txt exists (tests restore verification)
+    $squirrelDir = Join-Path $TempWork "SquirrelTest"
+    $squirrelAppDir = Join-Path $squirrelDir "app-1.0.0"
+    New-Item -ItemType Directory -Force -Path $squirrelAppDir | Out-Null
+    $squirrelExe = Join-Path $squirrelAppDir "OyunOncesiSquirrelApp.exe"
+    Copy-Item $dummyExe $squirrelExe -Force
+    $updateCs = Join-Path $TempWork "OyunOncesiUpdateStub.cs"
+    @"
+using System;
+using System.Diagnostics;
+using System.IO;
+class UpdateStub {
+    static void Main() {
+        string dir = AppDomain.CurrentDomain.BaseDirectory;
+        if (File.Exists(Path.Combine(dir, "launch.txt")))
+            Process.Start(Path.Combine(dir, "app-1.0.0", "OyunOncesiSquirrelApp.exe"));
+    }
+}
+"@ | Set-Content -Path $updateCs -Encoding UTF8
+    & $Csc /nologo /target:winexe "/out:$(Join-Path $squirrelDir 'Update.exe')" $updateCs
+    if ($LASTEXITCODE -ne 0) { throw "Update stub build failed" }
+
     # 4c. Launch-critical dummy copies (EADesktop.exe & steamapps game exe - tests K4 live!)
     $eaExe = Join-Path $TempWork "EADesktop.exe"
     Copy-Item $dummyExe $eaExe -Force
@@ -178,7 +236,7 @@ class TrayForm : Form {
         $testCs
     if ($LASTEXITCODE -ne 0) { throw "Test harness build failed" }
 
-    & $testExe $dummyExe $pathExeA $pathExeB $unsavedExe $flushExe $flushMarker $trayExe $trayMarker $eaExe $steamGameExe
+    & $testExe $dummyExe $pathExeA $pathExeB $unsavedExe $flushExe $flushMarker $trayExe $trayMarker $eaExe $steamGameExe $promptExe $squirrelExe
     if ($LASTEXITCODE -ne 0) { throw "Verification suite failed" }
 }
 finally {

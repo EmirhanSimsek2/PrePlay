@@ -2,7 +2,7 @@
 
 # PrePlay
 
-An ultra-lightweight (~216 KB), zero-bloat, portable Windows desktop utility that safely clears background apps before you start gaming — and restores them when you're done.
+An ultra-lightweight (~238 KB), zero-bloat, portable Windows desktop utility that safely clears background apps before you start gaming — and restores them when you're done.
 
 No account required, no background telemetry, no installer, and **0% CPU** usage while minimized to the system tray.
 
@@ -13,9 +13,9 @@ No account required, no background telemetry, no installer, and **0% CPU** usage
 - **Optional Auto-Restore on Exit:** Toggle **"Automatically restore closed apps when exiting Game Mode"** right inside the app or from the tray menu.
   - Supports standard **Win32** apps, **Microsoft Store / MSIX** apps (via `AppUserModelId`), and **Squirrel/Electron** apps (such as Discord via `Update.exe --processStart`).
   - Chromium-based browsers (Chrome, Edge, Brave, and Vivaldi) are launched with `--restore-last-session` to reopen their last session.
-  - Any app that fails to relaunch appears in a dedicated retry banner with per-app **Retry** buttons instead of failing silently.
+  - Any app that fails to relaunch appears in a dedicated retry banner with per-app **Retry** buttons instead of failing silently. The list survives a PrePlay or Windows restart until each app is restored or you dismiss it.
 - **Steam and Startup Automation:** Automatically enter Game Mode for detected Steam sessions, and optionally start PrePlay with Windows in minimized tray mode.
-- **Session Recovery:** Active close sessions are saved progressively during closing. A crash during the initial WM_CLOSE/flush phase may still leave only a partial or no restore record.
+- **Session Recovery:** The list of apps to close is saved before the first one is asked to close, then updated as closing progresses. If that first save fails, nothing is closed.
 - **Unsaved Data Protection (On by Default):**
   - Sends `WM_CLOSE` in parallel to windowed apps and waits for windows to close **plus** an additional post-window flush period (up to 3.5s) so browsers (Chrome, Edge, Firefox) and Office/Outlook finish writing profiles and data cleanly to disk.
   - If an app refuses to close and keeps a visible window open (e.g., a *"Save changes?"* prompt in Word or Paint), it is **never force-killed** — it is safely skipped and marked as **Protected** (with an optional confirmed **Force Close** button if an app is frozen).
@@ -24,11 +24,11 @@ No account required, no background telemetry, no installer, and **0% CPU** usage
 - **Multi-Layered System & Gaming Protection:**
   - Protects critical Windows core & shell processes (`C:\Windows\`, Session 0, `explorer`, `svchost`, `dwm`, `TabTip`, `OpenConsole`, `MicrosoftWindows.*`),
   - Gamepad & gaming input services (Microsoft GameInput, `XboxService`, `GamingServices`),
-  - Security & antivirus suites (Windows Defender, McAfee, Avast, AVG, Kaspersky, Bitdefender, ESET, Malwarebytes),
+  - Security & antivirus suites (Windows Defender, McAfee, Avast, AVG, Kaspersky, Bitdefender, ESET, Malwarebytes, Norton, Sophos),
   - Anti-cheat & required game clients (Riot Vanguard, EasyAntiCheat, BattlEye, FACEIT, `RiotClientServices`),
   - GPU overlays & drivers (NVIDIA, AMD, Intel, RTSS/Afterburner),
   - OEM performance/fan & audio/peripheral suites (HP OMEN, Armoury Crate, Logitech G HUB, Razer Synapse, Corsair iCUE, SteelSeries GG/Sonar, Realtek, Voicemeeter),
-  - VPN clients (WireGuard, OpenVPN, Tailscale, Cloudflare WARP)
+  - VPN clients (WireGuard, OpenVPN, Tailscale, Cloudflare WARP, NordVPN, Proton VPN, Mullvad)
   by both process name and folder path.
 - **Path-Aware Rules & PID-Reuse Safety:**
   - Generic runtimes (`node`, `python`, `java`, `javaw`, etc.) require exact full-path matching so `nvm`, `pyenv`, or multi-JDK installations (including Minecraft) never collide.
@@ -78,6 +78,8 @@ The build produces `out\PrePlay.exe`; test runs copy it into a temporary test di
 ## Known Limitations
 
 - Steam is the only integrated automatic game-launch detector.
-- Apps that hide themselves to the tray can be force-terminated after the configured graceful-close and flush waits; confirmed data-safety protection still prevents visible save dialogs from being force-killed.
-- Safe process arguments are preserved for standard-user relaunches; arguments containing token, password, secret, API key, or authorization values are removed. Elevated relaunches do not accept restored arguments.
+- Apps that stay hidden in the tray can be force-terminated after the graceful-close and flush waits. If such an app opens a window (for example a save prompt), data protection leaves it running.
+- Safe process arguments are preserved for standard-user relaunches; arguments containing token, password, secret, API key, or authorization values are removed. If an argument list cannot be read safely, all of it is dropped.
+- When PrePlay runs as administrator, apps are relaunched through Explorer so they start with normal user rights and without arguments.
+- If several scripts run on the same runtime (for example two `node.exe` processes), only one of them can be restored; the summary says so.
 - Firefox restores tabs only when **Open previous windows and tabs** is enabled in its startup settings. Electron apps are not given Chromium's session-restore flag.

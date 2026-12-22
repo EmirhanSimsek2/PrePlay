@@ -183,6 +183,9 @@ namespace PrePlay
             {
                 if (session.ClosedApps == null) session.ClosedApps = new List<ClosedAppRecord>();
                 if (session.Warnings == null) session.Warnings = new List<string>();
+                if (session.PendingRestores == null) session.PendingRestores = new List<ClosedAppRecord>();
+                session.ClosedApps.RemoveAll(a => a == null);
+                session.PendingRestores.RemoveAll(a => a == null);
                 return session;
             }
             return new GameModeSession();

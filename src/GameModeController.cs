@@ -27,18 +27,17 @@ namespace PrePlay
                 : GameModeTransition.NoRules;
         }
 
-        public GameModeTransition ResolveSteam(bool isBusy, bool isExiting, bool isSessionActive,
-            bool autoSteamEnabled, int runningAppId, int savedRuleCount)
+        /// <summary>
+        /// A confirmed Steam start. Busy wins over an active session: the running operation may be ending
+        /// that very session, so the start has to be kept for later (K1).
+        /// </summary>
+        public GameModeTransition ResolveSteamStart(bool isBusy, bool isExiting, bool isSessionActive)
         {
-            if (isBusy || isExiting || !autoSteamEnabled)
-                return GameModeTransition.None;
-            if (isSessionActive)
-                return runningAppId == 0
-                    ? GameModeTransition.Stop
-                    : GameModeTransition.None;
-            return runningAppId > 0 && savedRuleCount > 0
-                ? GameModeTransition.Start
-                : GameModeTransition.None;
+            if (isExiting)
+                return GameModeTransition.Exiting;
+            if (isBusy)
+                return GameModeTransition.Busy;
+            return isSessionActive ? GameModeTransition.None : GameModeTransition.Start;
         }
     }
 }
