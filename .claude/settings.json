@@ -33,12 +33,10 @@
       "Edit(./*.ps1)",
       "Write(./*.ps1)",
       "Edit(./LICENSE)",
-      "Bash(git push *)",
       "Bash(*install.ps1*)",
       "PowerShell(*install.ps1*)"
     ],
     "deny": [
-    
       "Bash(*PrePlay.exe*)",
       "PowerShell(*PrePlay.exe*)",
       "Bash(taskkill*)",
